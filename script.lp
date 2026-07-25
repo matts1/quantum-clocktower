@@ -29,3 +29,36 @@ minion_character(mastermind).
 demon_character(pukka).
 demon_character(vortox).
 demon_character(lleech).
+
+% We handle night orders a little differently from standard clocktower:
+% * First night roles must have a position in the other night order as well, because it's possible (eg. cannibal, philosopher) to act on later nights.
+% * If two roles adjacent in the night order cannot interact with one another, we combine them for performance reasons.
+
+% First Night Order
+first_night_order(1, lleech).
+first_night_order(2, poisoner).
+first_night_order(3, pukka).
+first_night_order(4, da).
+first_night_order(5, pixie).
+first_night_order(5, empath).
+first_night_order(5, clockmaker).
+first_night_order(6, mathematician).
+
+% Other Nights Order
+other_night_order(1, poisoner).
+other_night_order(2, monk).
+other_night_order(2, da).
+other_night_order(2, gambler).
+other_night_order(3, lycanthrope).
+other_night_order(4, pukka).
+other_night_order(4, lleech).
+other_night_order(4, vortox).
+other_night_order(5, barber).
+other_night_order(5, undertaker).
+other_night_order(6, gossip).
+other_night_order(7, empath).
+other_night_order(7, clockmaker).
+other_night_order(7, pixie).
+other_night_order(8, mathematician).
+
+

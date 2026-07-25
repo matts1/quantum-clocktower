@@ -1,0 +1,372 @@
+from testutils import TestGame
+import unittest
+
+class GameTest(unittest.TestCase):
+    def test_collapse(self):
+        game = TestGame(players = 12, bluffs = ["tea_lady"], auto_assign = False, update_timelines=True, damsel=False)
+        # m1 and m2 are Minions, so they might be poisoner (but are not guaranteed to be)
+        game.assert_maybe("starting_role(m1, poisoner)")
+        # Damsel is out of play, so the outsider count requires there to be no baron.
+        game.assert_false("starting_role(m1, baron)")
+        # Since the damsel is not in play, we cannot have a baron, so we must have two outsiders.
+        game.assert_true("outsider_count(2)")
+
+        # Players can't be bluffs
+        game.assert_false("starting_role(g1, tea_lady)")
+
+        # The demon cannot be the baron.
+        game.assert_false("starting_role(d, baron)")
+        game.assert_maybe("starting_role(d, pukka)")
+
+        # Clockmaker number must be 1 (demon adjacent to minions be default).
+        game.assert_true("clockmaker_number(1, 1)")
+        game.assert_false("clockmaker_number(1, 2)")
+        game.assert_true("evil_neighbours(2, 1, 2)")
+        game.assert_true("evil_neighbours(4, 1, 1)")
+        game.assert_true("evil_neighbours(6, 1, 0)")
+        game.assert_true("evil_neighbours(12, 1, 1)")
+
+        game.run(night = [
+            game.point("m2", "g5"),
+            game.recieve_number("g1", 2)
+        ])
+
+        game.assert_role("d", "vortox")
+        game.assert_role("m1", "mastermind")
+        game.assert_roles("m2", ["poisoner", "da"])
+        game.assert_roles("g1", ["clockmaker", "empath", "mathematician"])
+
+        game.run(night = [
+            game.point("m2", "g5"),
+            game.point("d", "g6"),
+            game.recieve_number("g1", 2),
+            # There aren't enough roles that don't wake for no-one to wake.
+            game.point("g2", "g1"),
+        ])
+        game.assert_roles("g1", ["empath", "mathematician"])
+
+    def test_executions_and_deaths(self):
+        game = TestGame(
+            bluffs = ["tea_lady", "fool"]
+        )
+        
+        game.run(night = [])
+        game.run(execution = "mayor", night = [
+            game.point("d", "gossip"),
+        ])
+        game.assert_true(f"dead(mayor, {game.day()})")
+        game.assert_true(f"dead(gossip, {game.now()})")
+
+    def test_clockmaker(self):
+        game = TestGame(good = ["clockmaker"])
+        
+        # Cannot end night without receiving a number
+        game.assert_rejects([])
+        # The clockmaker cannot point at a player.
+        game.assert_rejects([
+            game.point("clockmaker", "tea_lady")
+        ])
+        
+        # A 1 is an invalid number in a vortox game
+        game.assert_rejects([
+            game.recieve_number("clockmaker", 1),
+        ])
+        # 2 is an invalid number while sober and healthy
+        game.assert_rejects([
+            game.point("d", "tea_lady"),
+            game.point("m1", "tea_lady"),
+            game.recieve_number("clockmaker", 2),
+        ])
+        # The minion might be the poisoner so this is valid.
+        game.assert_accepts([
+            game.point("d", "tea_lady"),
+            game.point("m1", "clockmaker"),
+            game.recieve_number("clockmaker", 2),
+        ])
+        # If we're not droisoned we can't recieve the wrong number.
+        game.assert_rejects([
+            game.point("d", "tea_lady"),
+            game.point("m1", "tea_lady"),
+            game.recieve_number("clockmaker", 2),
+        ])
+        # We recieve the valid clockmaker number if we're not droisoned.
+        game.run(night = [
+            game.point("d", "tea_lady"),
+            game.point("m1", "tea_lady"),
+            game.recieve_number("clockmaker", 1),
+        ])
+        # The clockmaker cannot wake again
+        game.assert_rejects([
+            game.point("d", "gossip"),
+            game.point("m1", "gossip"),
+            game.recieve_number("clockmaker", 1),
+        ])
+        game.run(night = [
+            game.point("d", "gossip"),
+            game.point("m1", "gossip"),
+        ])
+
+    def test_empath(self):
+        game = TestGame(
+            players = 7, 
+            demon = "pukka", 
+            good = ["empath"], 
+            minions = ["poisoner"], 
+            auto_assign = True,
+            order = ["empath", "mayor", "poisoner", "gossip", "fool", "tea_lady", "pukka"]
+        )
+        
+        # Empath is sober, must recieve a 1
+        game.assert_rejects(night = [
+            game.point("poisoner", "fool"),
+            game.point("pukka", "gossip"),
+            game.recieve_number("empath", 0)
+        ])
+        game.run(night = [
+            game.point("poisoner", "fool"),
+            game.point("pukka", "gossip"),
+            game.recieve_number("empath", 1)
+        ])
+
+        # Empath is sober, must recieve a 2 after neighbours change.
+        game.assert_rejects(execution = "mayor", night = [
+            game.point("poisoner", "pukka"),
+            game.point("pukka", "fool"),
+            game.recieve_number("empath", 1)
+        ])
+        game.assert_accepts(execution = "mayor", night = [
+            game.point("poisoner", "pukka"),
+            game.point("pukka", "fool"),
+            game.recieve_number("empath", 2)
+        ])
+        
+        # Droisoned empath may recieve a wrong number.
+        game.assert_accepts(execution = "mayor", night = [
+            game.point("poisoner", "empath"),
+            game.point("pukka", "fool"),
+            game.recieve_number("empath", 0)
+        ])
+
+    def test_monk_vortox(self):
+        game = TestGame(demon = "vortox", good = ["monk", "empath", "fool"])
+        correct_empath = 0
+        wrong_empath = 1
+
+        # The empath cannot recieve true info
+        game.assert_rejects([
+            game.recieve_number("empath", correct_empath)
+        ])
+        game.run(night = [
+            game.recieve_number("empath", wrong_empath)
+        ])
+ 
+       # The monk-protected player must recieve true info and must live
+        game.assert_rejects([
+            game.point("monk", "empath"),
+            game.point("vortox", "empath"),
+            game.recieve_number("empath", wrong_empath)
+        ])
+        game.run(night = [
+            game.point("monk", "empath"),
+            game.point("vortox", "empath"),
+            game.recieve_number("empath", correct_empath)
+        ])
+        game.assert_true(f"alive(empath, {game.now()})")
+        # If the monk is killed, the empath is no longer protected from false info.
+        game.assert_rejects([
+            game.point("monk", "empath"),
+            game.point("vortox", "monk"),
+            game.recieve_number("empath", correct_empath)
+        ])
+        game.run(night = [
+            game.point("monk", "empath"),
+            game.point("vortox", "monk"),
+            game.recieve_number("empath", wrong_empath)
+        ])
+
+    def test_poisoner_ability(self):
+        game = TestGame(minions = ["poisoner"], good = ["empath"])
+
+        # Seating: empath's neighbors are poisoner (evil Minion) and g1 (good Townsfolk).
+        # So evil neighbors = 1. Empath correct number is 1.
+        # Poisoner poisons Empath.
+        game.run(night = [
+            game.point("poisoner", "empath"),
+            game.recieve_number("empath", 2)
+        ])
+
+        # Verify Empath is droisoned at day 2
+        game.assert_true(f"droisoned(empath, {game.day()})")
+
+    def test_da(self):
+        game = TestGame(demon = "vortox", minions = ["da"])
+
+        # DA protects d (the Vortox demon) on Night 1
+        game.run(night = [
+            game.point("da", "vortox")
+        ])
+
+        # Vortox survives execution on Day 2 (hypothetically)
+        game.assert_rejects(execution = "vortox", day = [f"dead(vortox, {game.day()})."])
+
+        # DA cannot pick the same player twice in a row on Night 2
+        game.assert_rejects(night = [
+            game.point("vortox", "tea_lady"),
+            game.point("da", "vortox")
+        ])
+
+        # DA cannot protect a dead player (mayor is executed on Day 2)
+        game.assert_rejects(execution = "mayor", night = [
+            game.point("vortox", "tea_lady"),
+            game.point("da", "mayor")
+        ])
+
+        # DA can pick tea lady because they still live for now. We progress the game with mayor executed.
+        game.run(execution = "mayor", night = [
+            game.point("vortox", "tea_lady"),
+            game.point("da", "tea_lady")
+        ])
+
+    def test_pukka(self):
+        game = TestGame(demon = "pukka", good = ["empath", "monk", "fool"])
+        
+        # Night 1: Pukka points at empath. Empath is poisoned.
+        game.run(night = [
+            game.point("pukka", "empath"),
+            game.recieve_number("empath", 2)
+        ])
+        game.assert_true(f"droisoned(empath, {game.day()})")
+        
+        # Night 2: Monk protects empath. Pukka points at fool.
+        # Empath should survive because of Monk protection, and their poison should wear off.
+        game.run(night = [
+            game.point("monk", "empath"),
+            game.point("pukka", "fool"),
+            # Empath must recieve a valid number because they're monk protected.
+            game.recieve_number("empath", 0)
+        ])
+        game.assert_true(f"alive(empath, {game.day()})")
+        game.assert_false(f"droisoned(empath, {game.day()})")
+ 
+        # Empath is monk protected so never pukka poisoned.
+        # Fool dies because they were droisoned.
+        game.assert_true(f"droisoned(fool, {game.day()})")
+        game.run(night = [
+            game.point("monk", "empath"),
+            game.point("pukka", "empath"),
+            game.recieve_number("empath", 0)
+        ])
+        game.assert_true(f"dead(fool, {game.day()})")
+        game.assert_false(f"droisoned(fool, {game.day()})")
+        game.assert_false(f"droisoned(empath, {game.day()})")
+
+    def test_undertaker(self):
+        game = TestGame(
+            players = 7, 
+            demon = "pukka", 
+            good = ["undertaker", "fool", "mayor", "gossip", "tea_lady"], 
+            minions = ["poisoner"], 
+        )
+        
+        # Undertaker does not wake on first night.
+        game.assert_rejects(night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("pukka", "tea_lady"),
+            game.recieve_role("undertaker", "mayor")
+        ])
+        game.run(night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("pukka", "mayor")
+        ])
+        
+        # Fool was executed but did not die. Undertaker cannot wake.
+        game.assert_rejects(execution = "fool", night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("pukka", "tea_lady"),
+            game.recieve_role("undertaker", "fool")
+        ])
+        # Undertaker cannot recieve wrong info
+        game.assert_rejects(execution = "mayor", night = [
+            game.point("poisoner", "fool"),
+            game.point("pukka", "gossip"),
+            game.recieve_role("undertaker", "fool")
+        ])
+        # Unless they're poisoned
+        game.assert_accepts(execution = "mayor", night = [
+            game.point("poisoner", "undertaker"),
+            game.point("pukka", "gossip"),
+            game.recieve_role("undertaker", "fool")
+        ])
+        game.run(execution = "mayor", night = [
+            game.point("poisoner", "fool"),
+            game.point("pukka", "gossip"),
+            game.recieve_role("undertaker", "mayor")
+        ])
+
+        # Cannot wake if no-one was executed.
+        game.assert_rejects(execution = None, night = [
+            game.point("poisoner", "fool"),
+            game.point("pukka", "gossip"),
+            game.recieve_role("undertaker", "mayor")
+        ])
+
+    def test_vortox(self):
+        game = TestGame(demon = "vortox", good = ["clockmaker", "undertaker"])
+
+        # Correct clockmaker distance is 1
+        game.assert_rejects([
+            game.recieve_number("clockmaker", 1)
+        ])
+        game.run(night = [
+            game.recieve_number("clockmaker", 2)
+        ])
+        
+        # Turn 2 Day: Execute mayor today.
+        # Turn 2 Night: Undertaker wakes. Under Vortox, they must learn a wrong role.
+        game.assert_rejects(execution = "mayor", night = [
+            game.recieve_role("undertaker", "mayor")
+        ])
+        game.assert_accepts(execution = "mayor", night = [
+            game.point("vortox", "gossip"),
+            game.recieve_role("undertaker", "fool")
+        ])
+        game.run(execution = "mayor", night = [
+            game.point("vortox", "gossip"),
+            game.recieve_role("undertaker", "fool")
+        ])
+        game.assert_true(f"dead(gossip, {game.now()})")
+
+    def test_lleech(self):
+        # 6 players so we can have all good players not wake.
+        game = TestGame(players = 6, demon = "lleech", minions = ["poisoner"])
+
+        game.run(night = [
+            game.point("lleech", "gossip"),
+            game.point("poisoner", "fool")
+        ])
+        game.assert_true(f"droisoned(gossip, {game.day()})")
+
+        # This should be rejected because executing the host ends the game.
+        game.assert_rejects(execution = "gossip")
+
+        # Execute lleech instead (survives because host is alive)
+        game.run(execution = "lleech", night = [
+            game.point("lleech", "gossip"),
+            game.point("poisoner", "lleech")
+        ])
+        game.assert_false(f"dead(lleech, {game.day()})")
+
+        # Killing the lleech would end the game today since the lleech is droisoned.
+        game.assert_rejects(execution = "lleech")
+         
+        # Execute host gossip instead
+        game.run(execution = "gossip", night = [
+            game.point("lleech", "fool"),
+            game.point("poisoner", "fool"),
+        ])
+ 
+        # Now that the host is dead, killing the lleech is allowed.
+        game.assert_rejects(execution = "lleech")
+
+if __name__ == "__main__":
+    unittest.main()

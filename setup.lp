@@ -1,3 +1,13 @@
+player(P) :- player(P, _).
+num_players(N) :- N = #count { P : player(P) }.
+
+script_role(R) :- townsfolk_character(R).
+script_role(R) :- outsider_character(R).
+script_role(R) :- minion_character(R).
+script_role(R) :- demon_character(R).
+
+in_play(R) :- starting_role(_, R).
+
 base_outsiders(O) :-
     num_players(N),
     N >= 7,
@@ -19,20 +29,21 @@ minion_count(M) :-
     M = (N - 1) / 3 - 1.
 
 % Every player must have a starting role
-1 { role(P, R, 0) : script_role(R) } 1 :- player(P).
+1 { starting_role(P, R) : script_role(R) } 1 :- player(P).
 % No two players can share a starting role
-:- player(P1), player(P2), P1 != P2, role(P1, R, 0), role(P2, R, 0).
+:- player(P1), player(P2), P1 != P2, starting_role(P1, R), starting_role(P2, R).
 
-townsfolk(P, T) :- role(P, R, T), townsfolk_character(R).
-outsider(P, T) :- role(P, R, T), outsider_character(R).
-minion(P, T) :- role(P, R, T), minion_character(R).
-demon(P, T) :- role(P, R, T), demon_character(R).
+starting_townsfolk(P) :- starting_role(P, R), townsfolk_character(R).
+starting_outsider(P)  :- starting_role(P, R), outsider_character(R).
+starting_minion(P)    :- starting_role(P, R), minion_character(R).
+starting_demon(P)     :- starting_role(P, R), demon_character(R).
+
+:- not 1 { starting_demon(P) : player(P) } 1.
+:- minion_count(M), not M { starting_minion(P) : player(P) } M.
+:- outsider_count(O), not O { starting_outsider(P) : player(P) } O.
 
 % Evil players started as minion / demon
-evil(P) :- minion(P, 0).
-evil(P) :- demon(P, 0).
+evil(P) :- starting_minion(P).
+evil(P) :- starting_demon(P).
 
-% Good players are any valid player who is not evil
-% good(P) :- player(P, _), not evil(P).
-
-in_bag(R) :- role(_, R, 0).
+in_bag(R) :- starting_role(_, R).

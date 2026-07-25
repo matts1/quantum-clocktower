@@ -1,0 +1,221 @@
+% Seating and Distances in a Circle (Independent of tick)
+clockwise_dist(S1, S2, D) :-
+    player(_, S1), player(_, S2), S1 != S2,
+    num_players(N),
+    D = (S2 - S1 + N) \ N.
+
+seating_dist(S1, S2, D) :- clockwise_dist(S1, S2, D), clockwise_dist(S2, S1, C2), D <= C2.
+seating_dist(S1, S2, D) :- clockwise_dist(S2, S1, D), clockwise_dist(S1, S2, C1), D < C1.
+right_neighbour(S1, S2) :- clockwise_dist(S1, S2, 1).
+left_neighbour(S1, S2) :- clockwise_dist(S2, S1, 1).
+
+% Static evil seat mapping
+evil_seat(S) :- player(P, S), evil(P).
+
+#program step(t).
+
+time(t).
+
+% Find maximum order index in script.lp
+ticks_per_night(M) :- M = #max { Order : first_night_order(Order, _) ; Order : other_night_order(Order, _) }.
+% Day is order 0 of each night
+ticks_per_24_hours(M + 1) :- ticks_per_night(M).
+
+% End of night tonight (Time t)
+end_of_night(1, M) :- M = #max { Order : first_night_order(Order, _) }.
+end_of_night(t, M) :- M = #max { Order : other_night_order(Order, _) }, time(t), t > 1.
+
+% Dynamic Night Order Mapping for turn Time (t)
+night_order(t, Order, Role) :- first_night_order(Order, Role), t = 1.
+night_order(t, Order, Role) :- other_night_order(Order, Role), t > 1.
+
+% Active order tonight (t)
+tick(t, Order) :- night_order(t, Order, _).
+tick(t, 0)     :- day(t, 0).
+
+% Time phase helpers (macro-time turn)
+day(t, 0)         :- time(t), t > 1. % There is no Day 1
+night(t, Order)   :- night_order(t, Order, _).
+
+% 1. Stage-to-stage tonight
+prev_tick(t, Order, t, Order - 1) :-
+    night(t, Order), Order > 1.
+
+% 2. Night Stage 1 tonight connects to Day today (t, 0)
+prev_tick(t, 1, t, 0) :-
+    night(t, 1),
+    day(t, 0).
+
+% 3. Day today (t, 0) connecting to yesterday's Night end (t-1, M)
+prev_tick(t, 0, t - 1, M) :-
+    day(t, 0),
+    end_of_night(t - 1, M).
+
+% spent_ability propagation
+spent_ability(P, Ability, t, Order) :-
+    spent_ability(P, Ability, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder).
+
+had_role_on_previous_night(P, R, t, Order) :-
+    role(P, R, T_prev, M),
+    end_of_night(T_prev, M),
+    T_prev < t,
+    time(t), Order = 0..8.
+
+first_night_as_role(P, R, t, Order) :-
+    night(t, Order),
+    role(P, R, t, Order),
+    not had_role_on_previous_night(P, R, t, Order).
+
+first_night_having_ability(P, R, t, Order) :-
+    has_ability(P, R, t, Order),
+    not had_ability_on_previous_night(P, R, t, Order).
+
+had_ability_on_previous_night(P, R, t, Order) :-
+    has_ability(P, R, T_prev, M),
+    end_of_night(T_prev, M),
+    T_prev < t,
+    time(t), Order = 0..8.
+
+townsfolk(P, t, Order) :- role(P, R, t, Order), townsfolk_character(R).
+outsider(P, t, Order) :- role(P, R, t, Order), outsider_character(R).
+minion(P, t, Order) :- role(P, R, t, Order), minion_character(R).
+demon(P, t, Order) :- role(P, R, t, Order), demon_character(R).
+
+% External execution declaration at turn t mapped to Day (t, 0)
+#external executed(P, t) : player(P, S).
+executed(P, t, 0) :- executed(P, t).
+
+try_kill(P, t, 0) :- executed(P, t, 0).
+try_kill(P, t, Order) :- demon_kill_at(P, t, Order).
+
+fool_survives(P, t, Order) :-
+    try_kill(P, t, Order),
+    not immortal(P, t, Order),
+    role(P, fool, t, Order),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    alive(P, PrevTime, PrevOrder),
+    not droisoned(P, t, Order),
+    not spent_ability(P, fool, t, Order).
+
+spent_ability(P, fool, t, Order) :-
+    fool_survives(P, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder).
+
+% try_kill results in death if not immortal and did not survive via Fool ability
+killed_at(P, t, Order) :-
+    try_kill(P, t, Order),
+    not immortal(P, t, Order),
+    not fool_survives(P, t, Order).
+
+% Life state propagation
+dead(P, t, Order) :-
+    dead(P, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder).
+
+dead(P, t, Order) :-
+    killed_at(P, t, Order).
+
+alive(P, t, Order) :-
+    player(P, _),
+    not dead(P, t, Order),
+    time(t), Order = 0..8.
+
+% Seat-based life status
+dead(S, t, Order) :- player(P, S), dead(P, t, Order).
+alive(S, t, Order) :- player(P, S), alive(P, t, Order).
+
+% Neighbors at Time, Order
+right_living_neighbour(S1, S2, t, Order) :-
+    right_neighbour(S1, S2),
+    alive(S2, t, Order).
+
+right_living_neighbour(S1, S3, t, Order) :-
+    right_neighbour(S1, S2),
+    dead(S2, t, Order),
+    right_living_neighbour(S2, S3, t, Order).
+
+left_living_neighbour(S1, S2, t, Order) :-
+    left_neighbour(S1, S2),
+    alive(S2, t, Order).
+
+left_living_neighbour(S1, S3, t, Order) :-
+    left_neighbour(S1, S2),
+    dead(S2, t, Order),
+    left_living_neighbour(S2, S3, t, Order).
+
+evil_neighbours(S, t, Order, 2) :-
+    right_living_neighbour(S, R, t, Order),
+    left_living_neighbour(S, L, t, Order),
+    evil_seat(R), evil_seat(L).
+
+evil_neighbours(S, t, Order, 1) :-
+    right_living_neighbour(S, R, t, Order),
+    left_living_neighbour(S, L, t, Order),
+    evil_seat(R), not evil_seat(L).
+
+evil_neighbours(S, t, Order, 1) :-
+    right_living_neighbour(S, R, t, Order),
+    left_living_neighbour(S, L, t, Order),
+    not evil_seat(R), evil_seat(L).
+
+evil_neighbours(S, t, Order, 0) :-
+    right_living_neighbour(S, R, t, Order),
+    left_living_neighbour(S, L, t, Order),
+    not evil_seat(R), not evil_seat(L).
+
+% Clockmaker number calculation
+clockmaker_candidate(D, t, Order) :-
+    demon(P_demon, t, Order), player(P_demon, S_demon),
+    minion(P_minion, t, Order), player(P_minion, S_minion),
+    seating_dist(S_demon, S_minion, D).
+
+clockmaker_number(t, Order, D) :-
+    D = #min { Dist : clockmaker_candidate(Dist, t, Order) },
+    clockmaker_candidate(D, t, Order).
+
+% Turn-level helpers (value at the end of turn t, i.e. end of night M)
+dead(P, t) :- dead(P, t, M), end_of_night(t, M).
+alive(P, t) :- alive(P, t, M), end_of_night(t, M).
+droisoned(P, t) :- droisoned(P, t, M), end_of_night(t, M).
+role(P, R, t) :- role(P, R, t, M), end_of_night(t, M).
+
+% Clockmaker turn-level helper (value tonight at clockmaker's wake stage)
+clockmaker_number(t, D) :- clockmaker_number(t, Order, D), night_order(t, Order, clockmaker).
+
+% Empath turn-level helper (value tonight at empath's wake stage)
+evil_neighbours(S, t, N) :- evil_neighbours(S, t, Order, N), night_order(t, Order, empath).
+
+% Drunk acts as droisoned source
+droisoned(P, t, Order) :- role(P, drunk, t, Order).
+
+% Game ends if no demon is alive, or if only 2 players remain alive.
+any_demon_alive(t, Order) :-
+    demon(P, t, Order),
+    player(P, S),
+    alive(S, t, Order).
+
+tick_exists(t, Order) :- day(t, Order).
+tick_exists(t, Order) :- night(t, Order).
+
+game_ended(t, Order) :-
+    tick_exists(t, Order),
+    not any_demon_alive(t, Order).
+
+game_ended(t, Order) :-
+    tick_exists(t, Order),
+    #count { S : alive(S, t, Order) } <= 2.
+
+:- game_ended(t, Order), tick_exists(t, Order).
+
+% Interface predicates for timeline query
+dead_during_day(P, t) :- dead(P, t, 0).
+alive_during_day(P, t) :- alive(P, t, 0).
+dead_after_night(P, t) :- dead(P, t, M), end_of_night(t, M).
+alive_after_night(P, t) :- alive(P, t, M), end_of_night(t, M).
+
+#show starting_role/2.
+#show dead_during_day/2.
+#show alive_during_day/2.
+#show dead_after_night/2.
+#show alive_after_night/2.

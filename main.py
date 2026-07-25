@@ -5,7 +5,12 @@ game = QuantumGame(
     demon = "p1",
     minions = ["p2", "p3"],
     bluffs = ["tea_lady", "pixie", "undertaker"],
-    damsel = False,
+    damsel = True,
 )
 
-game.print_player_timelines()
+game.run(night = [
+    game.point("p1", "p3"),
+    game.recieve_number("p5", 1)
+])
+
+game.print_timeline()
