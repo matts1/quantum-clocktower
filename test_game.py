@@ -319,7 +319,69 @@ class GameTest(unittest.TestCase):
         ])
 
     def test_lycanthrope(self):
-        pass
+        game = TestGame(
+            players = 8,
+            demon = "vortox",
+            good = ["lycanthrope", "gossip", "mayor", "clockmaker", "fool", "damsel"],
+            minions = ["poisoner"]
+        )
+        game.run(night = [
+            game.point("poisoner", "mayor"),
+            game.recieve_number("clockmaker", 9),
+        ])
+
+        # Lycanthrope works as expected
+        game.run(night = [
+            game.point("poisoner", "mayor"),
+            game.point("lycanthrope", "mayor"),
+            game.point("vortox", "clockmaker"),
+        ])
+        game.assert_true(game.is_dead("mayor"))
+        game.assert_true(game.is_alive("clockmaker"))
+
+        # Reject picking dead player (mayor)
+        game.assert_rejects(night = [
+            game.point("poisoner", "clockmaker"),
+            game.point("lycanthrope", "mayor"),
+            game.point("vortox", "clockmaker"),
+        ])
+
+        # Picking evil players doesn't protect anyone
+        game.assert_accepts(night = [
+            game.point("poisoner", "mayor"),
+            game.point("lycanthrope", "poisoner"),
+            game.point("vortox", "clockmaker"),
+            game.is_dead("clockmaker"),
+            game.is_alive("poisoner")
+        ])
+
+        # When poisoned, doesn't work.
+        game.assert_accepts(night = [
+            game.point("poisoner", "lycanthrope"),
+            game.point("lycanthrope", "damsel"),
+            game.point("vortox", "clockmaker"),
+            game.is_alive("damsel"),
+            game.is_dead("clockmaker")
+        ])
+
+        # When you target a player who doesn't die, it doesn't save anyone
+        game.assert_accepts(night = [
+            game.point("poisoner", "mayor"),
+            game.point("lycanthrope", "fool"),
+            game.point("vortox", "clockmaker"),
+            game.is_alive("fool"),
+            game.is_dead("clockmaker"),
+            f":- has_ability(fool, fool, {game.now()}, 8)."
+        ])
+
+        # Picking yourself saves people
+        game.run(night = [
+            game.point("poisoner", "mayor"),
+            game.point("lycanthrope", "lycanthrope"),
+            game.point("vortox", "clockmaker"),
+        ])
+        game.assert_true(game.is_dead("lycanthrope"))
+        game.assert_true(game.is_alive("clockmaker"))
 
     def test_gossip(self):
         pass

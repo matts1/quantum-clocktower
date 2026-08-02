@@ -33,7 +33,8 @@
 
 ### 9. Lycanthrope
 * **Ability**: Each night*, choose a living player: if good, they die, but they are the only player that can die tonight.
-* Note: This goes after gambler but before gossip.
+* Note: This goes after gambler but before gossip. So this prevents gossip kills but not dying to gambles.
+* Note: If you pick an unspent fool, they will spend their ability, but also not prevent a kill.
 
 ### 9. Gossip
 * **Ability**: Each day, you may make a public statement. Tonight, if it was true, an *alive* player dies.

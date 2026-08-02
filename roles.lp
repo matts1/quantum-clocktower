@@ -16,12 +16,18 @@
 % Decoupling Role and Active Ability
 even_if_dead_ability(puzzlemaster).
 
+
+can_keep_ability(P, R, t, Order) :-
+    player(P, _),
+    script_role(R),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    1 { alive(P, PrevTime, PrevOrder) ; even_if_dead_ability(R) },
+    not spent_ability_in_prev_tick(P, R, t, Order).
+
 % Players have abilities if they did not spend it in the previous tick
 has_ability(P, R, t, Order) :-
     role(P, R, t, Order),
-    player(P, S),
-    1 { alive(P, t, Order) ; even_if_dead_ability(R) },
-    not spent_ability_in_prev_tick(P, R, t, Order).
+    can_keep_ability(P, R, t, Order).
 
 spent_ability_in_prev_tick(P, R, t, Order) :-
     spent_ability(P, R, PrevTime, PrevOrder),
@@ -143,12 +149,9 @@ has_pixie_ability(P, R_saw, t, Order) :-
     prev_tick(t, Order, PrevTime, PrevOrder).
 
 % Similar logic to standard has_ability propogation logic.
-% Once-per-game abilities can be removed, and even-if-dead abilities stay once you're dead.
 has_ability(P, R_saw, t, Order) :-
     has_pixie_ability(P, R_saw, t, Order),
-    player(P, S),
-    1 { alive(P, t, Order) ; even_if_dead_ability(R_saw) },
-    not spent_ability_in_prev_tick(P, R_saw, t, Order).
+    can_keep_ability(P, R_saw, t, Order).
 
 % --- 3. Empath (Townsfolk) ---
 can_recieve_number(P, t) :-
@@ -207,7 +210,6 @@ can_point(P, At, t) :-
     player(At, _), P != At.
 
 
-
 monk_protected(At, t, Order) :-
     points(M, t, At),
     night_order(t, I_monk, monk),
@@ -224,20 +226,23 @@ can_point(P, At, t) :-
     player(At, _),
     prev_tick(t, Order, PrevTime, PrevOrder), alive(At, PrevTime, PrevOrder).
 
-
-
-killed_at(At, t, Order) :-
+lycan_killed(P, At, t, Order) :-
     has_ability(P, lycanthrope, t, Order),
     night_order(t, Order, lycanthrope),
     points(P, t, At),
+    not evil(At).
+
+killed_at(At, t, Order) :-
+    lycan_killed(P, At, t, Order),
     not droisoned(P, t, Order).
 
-:- killed_at(P2, t, Order2), P2 != At,
-   points(Lycan, t, At),
-   night_order(t, Order1, lycanthrope), Order2 >= Order1,
-   has_ability(Lycan, lycanthrope, t, Order1), not droisoned(Lycan, t, Order1),
-   evil(At).
-
+immortal(P2, t, Order2) :-
+    lycan_killed(P, At, t, Order1),
+    dead(At, t, Order2),
+    P2 != At,
+    player(P2, _),
+    tick(t, Order2),
+    Order2 >= Order1.
 
 % --- 9. Gossip (Townsfolk) ---
 can_gossip(P, t) :-

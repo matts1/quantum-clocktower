@@ -86,6 +86,6 @@ class TestGame(QuantumGame):
             print("Constraints:\n" + "\n".join(constraints))
             print("Satisfying model found:")
             for sym in sorted(model_symbols, key=str):
-                if sym.name in ("role", "droisoned", "has_ability", "can_point", "can_recieve_number"):
+                if sym.name in ("role", "droisoned", "has_ability", "can_point", "can_recieve_number", "lycan_killed", "killed_at", "dead", "alive"):
                     print(f"  {sym}")
             raise AssertionError("Constraints accepted by solver, but expected rejection.")

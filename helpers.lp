@@ -43,8 +43,7 @@ prev_tick(t, Order, t, Order - 1) :-
 
 % 2. Night Stage 1 tonight connects to Day today (t, 0)
 prev_tick(t, 1, t, 0) :-
-    night(t, 1),
-    day(t, 0).
+    night(t, 1).
 
 % 3. Day today (t, 0) connecting to yesterday's Night end (t-1, M)
 prev_tick(t, 0, t - 1, M) :-
@@ -120,6 +119,7 @@ alive(P, t, Order) :-
     player(P, _),
     not dead(P, t, Order),
     time(t), Order = 0..8.
+
 
 % Seat-based life status
 dead(S, t, Order) :- player(P, S), dead(P, t, Order).

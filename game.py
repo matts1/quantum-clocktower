@@ -315,6 +315,14 @@ class QuantumGame:
         self._valid_player(player)
         return f"executed({player.lower()}, {self.now()})."
 
+    def is_dead(self, player: str) -> str:
+        self._valid_player(player)
+        return f"dead({player.lower()}, {self.now()})."
+
+    def is_alive(self, player: str) -> str:
+        self._valid_player(player)
+        return f"alive({player.lower()}, {self.now()})."
+
     def _valid_player(self, player):
         assert player.lower() in self.players, f"Invalid player name {player}"
     
