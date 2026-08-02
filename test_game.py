@@ -229,7 +229,43 @@ class GameTest(unittest.TestCase):
         pass
 
     def test_gambler(self):
-        pass
+        game = TestGame(
+            demon = "vortox",
+            good = ["gambler", "fool", "tea_lady", "mayor", "gossip"],
+            minions = ["poisoner"]
+        )
+        
+        # Gambler cannot wake night 1
+        game.assert_rejects(night = [
+            game.point("poisoner", "mayor"),
+            game.gamble("gambler", "mayor", "mayor")
+        ])
+        game.run(night = [
+            game.point("poisoner", "mayor"),
+        ])
+        
+        # Gambler survives if they guess correctly.
+        game.assert_accepts(night = [
+            game.point("poisoner", "mayor"),
+            game.gamble("gambler", "mayor", "mayor"),
+            game.point("vortox", "fool"),
+            game.is_alive("gambler"),
+        ])
+        # Gambler dies if they guess wrong
+        game.assert_accepts(night = [
+            game.point("poisoner", "mayor"),
+            game.gamble("gambler", "mayor", "gossip"),
+            game.point("vortox", "fool"),
+            game.is_dead("gambler"),
+        ])
+        # Poisoned gambler doesn't die
+        game.assert_accepts(night = [
+            game.point("poisoner", "gambler"),
+            game.gamble("gambler", "mayor", "gossip"),
+            game.point("vortox", "fool"),
+            game.is_alive("gambler"),
+        ])
+
 
     def test_undertaker(self):
         game = TestGame(

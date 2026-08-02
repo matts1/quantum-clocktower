@@ -180,15 +180,12 @@ can_gamble(P, t) :-
     night_order(t, Order, gambler),
     t > 1.
 
-
-
 killed_at(P, t, Order) :-
     has_ability(P, gambler, t, Order),
     night_order(t, Order, gambler),
     gambles(P, t, At, R),
     not role(At, R, t, Order),
     not droisoned(P, t, Order).
-
 
 % --- 6. Undertaker (Townsfolk) ---
 can_recieve_role(P, t) :-

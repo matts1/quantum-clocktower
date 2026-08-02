@@ -311,6 +311,11 @@ class QuantumGame:
         self._valid_player(player)
         return f"puzzle_guess({player.lower()}, {guess.lower()}, {learns.lower()}, {self.now()})."
     
+    def gamble(self, player: str, target: str, role: str) -> str:
+        self._valid_player(player)
+        self._valid_player(target)
+        return f"gambles({player.lower()}, {self.now()}, {target.lower()}, {role.lower()})."
+    
     def executes(self, player: str) -> str:
         self._valid_player(player)
         return f"executed({player.lower()}, {self.now()})."
