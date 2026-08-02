@@ -106,6 +106,84 @@ class GameTest(unittest.TestCase):
             game.point("m1", "gossip"),
         ])
 
+    def test_pixie(self):
+        game = TestGame(
+            players = 8,
+            demon = "pukka",
+            good = ["pixie", "gossip", "mayor", "tea_lady", "damsel", "fool"],
+            minions = ["poisoner"],
+        )
+
+        # Pixie must wake
+        game.assert_rejects(night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("pukka", "tea_lady"),
+        ])
+
+        # Pixie must recieve an in-play role
+        game.assert_rejects(night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("pukka", "tea_lady"),
+            game.recieve_role("pixie", "empath"),
+        ])
+        # Pixie must recieve a townsfolk.
+        game.assert_rejects(night = [
+            game.point("poisoner", "pixie"),
+            game.point("pukka", "tea_lady"),
+            game.recieve_role("pixie", "damsel"),
+        ])
+        game.run(night = [
+            game.point("poisoner", "pixie"),
+            game.point("pukka", "tea_lady"),
+            game.recieve_role("pixie", "empath"),
+        ])
+        # We *could* be linked to anyone since we're poisoned.
+        game.assert_maybe("pixie_link(pixie, mayor, empath, 1)")
+        game.assert_maybe("pixie_link(pixie, gossip, empath, 1)")
+
+        # We cannot gain the ability if we were poisoned at the time we would otherwise gain it.
+        game.assert_rejects(execution = "mayor", night = [
+            game.point("poisoner", "pukka"),
+            game.point("pukka", "tea_lady"),
+            game.recieve_number("pixie", 1),
+            game.mad("pixie", "empath")
+        ])
+        # We cannot recieve an empath number if we weren't mad as the empath.
+        game.assert_rejects(execution = None, night = [
+            game.point("poisoner", "pukka"),
+            game.point("pukka", "tea_lady"),
+            game.recieve_number("pixie", 1),
+            game.mad("pixie", "clockmaker")
+        ])
+
+        # Can't recieve the wrong empath number.
+        game.assert_rejects(execution = "mayor", night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("pukka", "tea_lady"),
+            game.mad("pixie", "empath"),
+            game.recieve_number("pixie", 2),
+        ])
+        game.assert_accepts(execution = "mayor", night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("pukka", "tea_lady"),
+            game.mad("pixie", "empath"),
+            game.recieve_number("pixie", 1),
+        ])
+
+        game.run(execution = None, night = [
+            game.point("poisoner", "damsel"),
+            game.point("pukka", "gossip"),
+        ])
+        # Gain the ability while sober and healthy, then immediately become droisoned.
+        game.run(execution = "mayor", night = [
+            game.point("poisoner", "pixie"),
+            game.point("pukka", "gossip"),
+            game.mad("pixie", "empath"),
+            game.recieve_number("pixie", 2),
+        ])
+        game.assert_true("pixie_link(pixie, mayor, empath, 1)")
+        game.assert_false("pixie_link(pixie, gossip, empath, 1)")
+
     def test_empath(self):
         game = TestGame(
             players = 7, 
@@ -147,118 +225,11 @@ class GameTest(unittest.TestCase):
             game.recieve_number("empath", 0)
         ])
 
-    def test_monk_vortox(self):
-        game = TestGame(demon = "vortox", good = ["monk", "empath", "fool"])
-        correct_empath = 0
-        wrong_empath = 1
+    def test_mathematician(self):
+        pass
 
-        # The empath cannot recieve true info
-        game.assert_rejects([
-            game.recieve_number("empath", correct_empath)
-        ])
-        game.run(night = [
-            game.recieve_number("empath", wrong_empath)
-        ])
- 
-       # The monk-protected player must recieve true info and must live
-        game.assert_rejects([
-            game.point("monk", "empath"),
-            game.point("vortox", "empath"),
-            game.recieve_number("empath", wrong_empath)
-        ])
-        game.run(night = [
-            game.point("monk", "empath"),
-            game.point("vortox", "empath"),
-            game.recieve_number("empath", correct_empath)
-        ])
-        game.assert_true(f"alive(empath, {game.now()})")
-        # If the monk is killed, the empath is no longer protected from false info.
-        game.assert_rejects([
-            game.point("monk", "empath"),
-            game.point("vortox", "monk"),
-            game.recieve_number("empath", correct_empath)
-        ])
-        game.run(night = [
-            game.point("monk", "empath"),
-            game.point("vortox", "monk"),
-            game.recieve_number("empath", wrong_empath)
-        ])
-
-    def test_poisoner_ability(self):
-        game = TestGame(minions = ["poisoner"], good = ["empath"])
-
-        # Seating: empath's neighbors are poisoner (evil Minion) and g1 (good Townsfolk).
-        # So evil neighbors = 1. Empath correct number is 1.
-        # Poisoner poisons Empath.
-        game.run(night = [
-            game.point("poisoner", "empath"),
-            game.recieve_number("empath", 2)
-        ])
-
-        # Verify Empath is droisoned at day 2
-        game.assert_true(f"droisoned(empath, {game.day()})")
-
-    def test_da(self):
-        game = TestGame(demon = "vortox", minions = ["da"])
-
-        # DA protects d (the Vortox demon) on Night 1
-        game.run(night = [
-            game.point("da", "vortox")
-        ])
-
-        # Vortox survives execution on Day 2 (hypothetically)
-        game.assert_rejects(execution = "vortox", day = [f"dead(vortox, {game.day()})."])
-
-        # DA cannot pick the same player twice in a row on Night 2
-        game.assert_rejects(night = [
-            game.point("vortox", "tea_lady"),
-            game.point("da", "vortox")
-        ])
-
-        # DA cannot protect a dead player (mayor is executed on Day 2)
-        game.assert_rejects(execution = "mayor", night = [
-            game.point("vortox", "tea_lady"),
-            game.point("da", "mayor")
-        ])
-
-        # DA can pick tea lady because they still live for now. We progress the game with mayor executed.
-        game.run(execution = "mayor", night = [
-            game.point("vortox", "tea_lady"),
-            game.point("da", "tea_lady")
-        ])
-
-    def test_pukka(self):
-        game = TestGame(demon = "pukka", good = ["empath", "monk", "fool"])
-        
-        # Night 1: Pukka points at empath. Empath is poisoned.
-        game.run(night = [
-            game.point("pukka", "empath"),
-            game.recieve_number("empath", 2)
-        ])
-        game.assert_true(f"droisoned(empath, {game.day()})")
-        
-        # Night 2: Monk protects empath. Pukka points at fool.
-        # Empath should survive because of Monk protection, and their poison should wear off.
-        game.run(night = [
-            game.point("monk", "empath"),
-            game.point("pukka", "fool"),
-            # Empath must recieve a valid number because they're monk protected.
-            game.recieve_number("empath", 0)
-        ])
-        game.assert_true(f"alive(empath, {game.day()})")
-        game.assert_false(f"droisoned(empath, {game.day()})")
- 
-        # Empath is monk protected so never pukka poisoned.
-        # Fool dies because they were droisoned.
-        game.assert_true(f"droisoned(fool, {game.day()})")
-        game.run(night = [
-            game.point("monk", "empath"),
-            game.point("pukka", "empath"),
-            game.recieve_number("empath", 0)
-        ])
-        game.assert_true(f"dead(fool, {game.day()})")
-        game.assert_false(f"droisoned(fool, {game.day()})")
-        game.assert_false(f"droisoned(empath, {game.day()})")
+    def test_gambler(self):
+        pass
 
     def test_undertaker(self):
         game = TestGame(
@@ -309,6 +280,155 @@ class GameTest(unittest.TestCase):
             game.point("pukka", "gossip"),
             game.recieve_role("undertaker", "mayor")
         ])
+
+    def test_monk(self):
+        game = TestGame(demon = "vortox", good = ["monk", "empath", "fool"])
+        correct_empath = 0
+        wrong_empath = 1
+
+        # The empath cannot recieve true info
+        game.assert_rejects([
+            game.recieve_number("empath", correct_empath)
+        ])
+        game.run(night = [
+            game.recieve_number("empath", wrong_empath)
+        ])
+ 
+       # The monk-protected player must recieve true info and must live
+        game.assert_rejects([
+            game.point("monk", "empath"),
+            game.point("vortox", "empath"),
+            game.recieve_number("empath", wrong_empath)
+        ])
+        game.run(night = [
+            game.point("monk", "empath"),
+            game.point("vortox", "empath"),
+            game.recieve_number("empath", correct_empath)
+        ])
+        game.assert_true(f"alive(empath, {game.now()})")
+        # If the monk is killed, the empath is no longer protected from false info.
+        game.assert_rejects([
+            game.point("monk", "empath"),
+            game.point("vortox", "monk"),
+            game.recieve_number("empath", correct_empath)
+        ])
+        game.run(night = [
+            game.point("monk", "empath"),
+            game.point("vortox", "monk"),
+            game.recieve_number("empath", wrong_empath)
+        ])
+
+    def test_lycanthrope(self):
+        pass
+
+    def test_gossip(self):
+        pass
+
+    def test_fool(self):
+        pass
+
+    def test_tea_lady(self):
+        pass
+
+    def test_mayor(self):
+        pass
+
+    def test_cannibal(self):
+        pass
+
+    def test_damsel(self):
+        pass
+
+    def test_drunk(self):
+        pass
+
+    def test_puzzlemaster(self):
+        pass
+
+    def test_barber(self):
+        pass
+
+    def test_poisoner(self):
+        game = TestGame(minions = ["poisoner"], good = ["empath"])
+
+        # Seating: empath's neighbors are poisoner (evil Minion) and g1 (good Townsfolk).
+        # So evil neighbors = 1. Empath correct number is 1.
+        # Poisoner poisons Empath.
+        game.run(night = [
+            game.point("poisoner", "empath"),
+            game.recieve_number("empath", 2)
+        ])
+
+        # Verify Empath is droisoned at day 2
+        game.assert_true(f"droisoned(empath, {game.day()})")
+
+    def test_da(self):
+        game = TestGame(demon = "vortox", minions = ["da"])
+
+        # DA protects d (the Vortox demon) on Night 1
+        game.run(night = [
+            game.point("da", "vortox")
+        ])
+
+        # Vortox survives execution on Day 2 (hypothetically)
+        game.assert_rejects(execution = "vortox", day = [f"dead(vortox, {game.day()})."])
+
+        # DA cannot pick the same player twice in a row on Night 2
+        game.assert_rejects(night = [
+            game.point("vortox", "tea_lady"),
+            game.point("da", "vortox")
+        ])
+
+        # DA cannot protect a dead player (mayor is executed on Day 2)
+        game.assert_rejects(execution = "mayor", night = [
+            game.point("vortox", "tea_lady"),
+            game.point("da", "mayor")
+        ])
+
+        # DA can pick tea lady because they still live for now. We progress the game with mayor executed.
+        game.run(execution = "mayor", night = [
+            game.point("vortox", "tea_lady"),
+            game.point("da", "tea_lady")
+        ])
+
+    def test_baron(self):
+        pass
+
+    def test_mastermind(self):
+        pass
+
+    def test_pukka(self):
+        game = TestGame(demon = "pukka", good = ["empath", "monk", "fool"])
+        
+        # Night 1: Pukka points at empath. Empath is poisoned.
+        game.run(night = [
+            game.point("pukka", "empath"),
+            game.recieve_number("empath", 2)
+        ])
+        game.assert_true(f"droisoned(empath, {game.day()})")
+        
+        # Night 2: Monk protects empath. Pukka points at fool.
+        # Empath should survive because of Monk protection, and their poison should wear off.
+        game.run(night = [
+            game.point("monk", "empath"),
+            game.point("pukka", "fool"),
+            # Empath must recieve a valid number because they're monk protected.
+            game.recieve_number("empath", 0)
+        ])
+        game.assert_true(f"alive(empath, {game.day()})")
+        game.assert_false(f"droisoned(empath, {game.day()})")
+ 
+        # Empath is monk protected so never pukka poisoned.
+        # Fool dies because they were droisoned.
+        game.assert_true(f"droisoned(fool, {game.day()})")
+        game.run(night = [
+            game.point("monk", "empath"),
+            game.point("pukka", "empath"),
+            game.recieve_number("empath", 0)
+        ])
+        game.assert_true(f"dead(fool, {game.day()})")
+        game.assert_false(f"droisoned(fool, {game.day()})")
+        game.assert_false(f"droisoned(empath, {game.day()})")
 
     def test_vortox(self):
         game = TestGame(demon = "vortox", good = ["clockmaker", "undertaker"])

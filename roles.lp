@@ -7,6 +7,7 @@
 #external recieves_number(P, t, N) : player(P, S), alive(S, t, 1), N = 0..12.
 #external points(P, t, At) : player(P, S), alive(S, t, 1), player(At, S_at).
 #external gossips(P, t) : player(P, S), alive(S, t, 1).
+#external mad(P, R, t) : player(P, S), script_role(R).
 #external gossip_was_true(t).
 #external puzzle_guess(P, PDrunk, PLearns, t) : player(P, S), alive(S, t, 1), player(PDrunk, S_drunk), player(PLearns, S_learns).
 #external recieves_role(P, t, Role) : player(P, S), alive(S, t, 1), script_role(Role).
@@ -71,12 +72,12 @@ is_vortox_at(P, t, Order) :-
 :- has_ability(P, R, t, Order), night_order(t, Order, R),
    not droisoned(P, t, Order),
    not is_vortox_at(P, t, Order),
-   recieves_number(P, t, N), not correct_number(P, R, t, Order, N).
+   recieves_number(P, t, NGot), correct_number(P, R, t, Order, NWant), NGot != NWant.
 
 :- has_ability(P, R, t, Order), night_order(t, Order, R),
    not droisoned(P, t, Order),
    not is_vortox_at(P, t, Order),
-   recieves_role(P, t, Role), not correct_role(P, R, t, Order, Role).
+   recieves_role(P, t, RGot), correct_role(P, R, t, Order, RWant), RGot != RWant.
 
 % ==========================================
 % CHARACTER RULES
@@ -88,30 +89,68 @@ can_recieve_number(P, t) :-
     night_order(t, Order, clockmaker),
     first_night_having_ability(P, clockmaker, t, Order).
 
-
-
 correct_number(P, clockmaker, t, Order, N) :-
     player(P, _),
     has_ability(P, clockmaker, t, Order),
     clockmaker_number(t, Order, N).
 
 
+#program base.
+
+#program step(t).
+
 % --- 2. Pixie (Townsfolk) ---
+% Pixie is attached to a player and a role. These are independent.
+1 { pixie_link(P, P_link, R_saw, t) :
+        player(P_link), P != P_link,
+        role(P_link, R_link, t, Order),
+        recieves_role(P, t, R_saw),
+        % Both the role they see and the player they're attached to are independent. 
+        townsfolk_character(R_link),
+        townsfolk_character(R_saw)
+  } 1 :-
+    first_night_having_ability(P, pixie, t, Order).
+pixie_link(P, P_link, R_saw, t) :-
+    pixie_link(P, P_link, R_saw, PrevTime),
+    has_ability(P, pixie, t, _),
+    time(t), PrevTime = t - 1.
+
 can_recieve_role(P, t) :-
     has_ability(P, pixie, t, Order),
     night_order(t, Order, pixie),
-    first_night_as_role(P, pixie, t, Order).
+    first_night_having_ability(P, pixie, t, Order).
 
-
-
-% Pixie must still receive a townsfolk
+% Pixie cannot recieve a non-townsfolk, even if droisoned
 :- has_ability(P, pixie, t, Order), night_order(t, Order, pixie), recieves_role(P, t, R), not townsfolk_character(R).
 
-correct_role(P, pixie, t, Order, R) :-
-    role(P, pixie, t, Order),
-    role(P_other, R, t, Order), player(P_other, S_other),
-    townsfolk_character(R).
+% In a vortox game rather than recieving any player other than one they're linked to, they must specifically recieve an out of play character.
+:- has_ability(P, pixie, t, Order), night_order(t, Order, pixie), is_vortox_at(P, t, Order), recieves_role(P, t, R), role(_, R, t, Order).
 
+correct_role(P, pixie, t, Order, R) :-
+    has_ability(P, pixie, t, Order),
+    pixie_link(P, P_link, _, t),
+    role(P_link, R, t, Order).
+
+has_pixie_ability(P, R_saw, t, Order_die) :-
+    has_ability(P, pixie, t, Order_die),
+    not droisoned(P, t, Order_die),
+    pixie_link(P, P_link, R_saw, t),
+    killed_at(P_link, t, Order_die),
+    mad(P, R_saw, t).
+
+% They have the ability they gained as long as they have the pixie ability
+has_pixie_ability(P, R_saw, t, Order) :-
+    has_ability(P, pixie, t, Order),
+    has_pixie_ability(P, R_saw, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder).
+
+% Similar logic to standard has_ability propogation logic.
+% Once-per-game abilities can be removed, and even-if-dead abilities stay once you're dead.
+has_ability(P, R_saw, t, Order) :-
+    has_pixie_ability(P, R_saw, t, Order),
+    player(P, S),
+    1 { alive(P, t, Order) ; even_if_dead_ability(R_saw) },
+    not spent_ability_in_prev_tick(P, R_saw, t, Order).
 
 % --- 3. Empath (Townsfolk) ---
 can_recieve_number(P, t) :-
@@ -316,28 +355,22 @@ can_point(P, At, t) :-
     night_order(t, Order, poisoner),
     player(At, _).
 
-
-
-poisoner_poisoned(At, t, Order) :-
-    points(P, t, At),
-    role(P, poisoner, t, Order),
+poisoner_poisoned(At, PSource, t, Order) :-
+    points(PSource, t, At),
     night_order(t, Order, poisoner),
-    has_ability(P, poisoner, t, Order),
-    not droisoned(P, t, Order).
+    has_ability(PSource, poisoner, t, Order),
+    not droisoned(PSource, t, Order).
 
 % Propagate tonight stage-to-stage (but not from Day)
-poisoner_poisoned(At, t, Order) :-
-    poisoner_poisoned(At, PrevTime, PrevOrder),
+poisoner_poisoned(At, PSource, t, Order) :-
+    poisoner_poisoned(At, PSource, PrevTime, PrevOrder),
     prev_tick(t, Order, PrevTime, PrevOrder),
     PrevOrder > 0.
 
-% Propagate to tomorrow's Day
-poisoner_poisoned(At, t, 0) :-
-    poisoner_poisoned(At, PrevTime, PrevOrder),
-    prev_tick(t, 0, PrevTime, PrevOrder).
-
 droisoned(At, t, Order) :-
-    poisoner_poisoned(At, t, Order).
+    poisoner_poisoned(At, PSource, t, Order),
+    has_ability(PSource, poisoner, t, Order),
+    not droisoned(PSource, t, Order).
 
 
 % --- 8. DA (Minion) ---
@@ -371,8 +404,6 @@ can_point(P, At, t) :-
     has_ability(P, pukka, t, Order),
     night_order(t, Order, pukka),
     player(At, _).
-
-
 
 pukka_worn_off_at(At, t, Order) :-
     night_order(t, I_p, pukka),

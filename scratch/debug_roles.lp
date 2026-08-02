@@ -1,0 +1,533 @@
+% ==========================================
+% INCREMENTAL STEP PROGRAM (Per Turn t)
+% ==========================================
+#program step(t).
+
+% Dynamic actions declared as external (committed at turn t)
+#external recieves_number(P, t, N) : player(P, S), alive(S, t, 1), N = 0..12.
+#external points(P, t, At) : player(P, S), alive(S, t, 1), player(At, S_at).
+#external gossips(P, t) : player(P, S), alive(S, t, 1).
+#external mad(P, R, t) : player(P, S), script_role(R).
+#external gossip_was_true(t).
+#external puzzle_guess(P, PDrunk, PLearns, t) : player(P, S), alive(S, t, 1), player(PDrunk, S_drunk), player(PLearns, S_learns).
+#external recieves_role(P, t, Role) : player(P, S), alive(S, t, 1), script_role(Role).
+#external gambles(P, t, At, Role) : player(P, S), alive(S, t, 1), player(At, S_at), script_role(Role).
+
+% Decoupling Role and Active Ability
+even_if_dead_ability(puzzlemaster).
+
+% Players have abilities if they did not spend it in the previous tick
+has_ability(P, R, t, Order) :-
+    role(P, R, t, Order),
+    player(P, S),
+    1 { alive(P, t, Order) ; even_if_dead_ability(R) },
+    not spent_ability_in_prev_tick(P, R, t, Order).
+
+spent_ability_in_prev_tick(P, R, t, Order) :-
+    spent_ability(P, R, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder).
+
+% Waking players must perform their action / receive info
+#external night_ended(t).
+
+:- has_ability(P, R, t, Order), night_order(t, Order, R),
+   can_point(P, _, t), not points(P, t, _), night_ended(t).
+
+:- has_ability(P, R, t, Order), night_order(t, Order, R),
+   can_recieve_number(P, t), not recieves_number(P, t, _), night_ended(t).
+
+:- has_ability(P, R, t, Order), night_order(t, Order, R),
+   can_recieve_role(P, t), not recieves_role(P, t, _), night_ended(t).
+
+:- has_ability(P, R, t, Order), night_order(t, Order, R),
+   can_gamble(P, t), not gambles(P, t, _, _), night_ended(t).
+
+% Permission constraints
+:- recieves_role(P, t, Role), script_role(Role), not can_recieve_role(P, t).
+:- recieves_number(P, t, N), N = 0..12, not can_recieve_number(P, t).
+:- gambles(P, t, At, R), player(At, _), script_role(R), not can_gamble(P, t).
+:- points(P, t, At), player(At, _), not can_point(P, At, t).
+:- points(P, t, At), role(P, Role, t, Order), night_order(t, Order, Role),
+   prev_tick(t, Order, PrevTime, PrevOrder), not alive(At, PrevTime, PrevOrder).
+
+% General Vortox Constraints at Order
+is_vortox_at(P, t, Order) :-
+    role(V, vortox, t, Order),
+    not droisoned(V, t, Order),
+    player(P, _),
+    not monk_protected(P, t, Order).
+
+% Rule out all worlds where players recieve true info in a vortox game at their waking stage
+:- role(V, vortox, t, Order), not droisoned(V, t, Order),
+   has_ability(P, R, t, Order), night_order(t, Order, R),
+   not monk_protected(P, t, Order),
+   recieves_number(P, t, N), correct_number(P, R, t, Order, N).
+
+:- role(V, vortox, t, Order), not droisoned(V, t, Order),
+   has_ability(P, R, t, Order), night_order(t, Order, R),
+   not monk_protected(P, t, Order),
+   recieves_role(P, t, Role), correct_role(P, R, t, Order, Role).
+
+% Rule out all worlds where players recieve false info when not droisoned and not vortoxed
+
+:- has_ability(P, R, t, Order), night_order(t, Order, R),
+   not droisoned(P, t, Order),
+   not is_vortox_at(P, t, Order),
+   recieves_number(P, t, NGot), correct_number(P, R, t, Order, NWant), NGot != NWant.
+
+:- has_ability(P, R, t, Order), night_order(t, Order, R),
+   not droisoned(P, t, Order),
+   not is_vortox_at(P, t, Order),
+   recieves_role(P, t, RGot), correct_role(P, R, t, Order, RWant), RGot != RWant.
+
+
+% ==========================================
+% CHARACTER RULES
+% ==========================================
+
+% --- 1. Clockmaker (Townsfolk) ---
+can_recieve_number(P, t) :-
+    has_ability(P, clockmaker, t, Order),
+    night_order(t, Order, clockmaker),
+    first_night_having_ability(P, clockmaker, t, Order).
+
+correct_number(P, clockmaker, t, Order, N) :-
+    player(P, _),
+    has_ability(P, clockmaker, t, Order),
+    clockmaker_number(t, Order, N).
+
+
+#program base.
+
+#program step(t).
+
+% --- 2. Pixie (Townsfolk) ---
+% Pixie is attached to a player and a role. These are independent.
+1 { pixie_link(P, P_link, R_saw, t) :
+        player(P_link), P != P_link,
+        role(P_link, R_link, t, Order),
+        recieves_role(P, t, R_saw),
+        % Both the role they see and the player they're attached to are independent. 
+        townsfolk_character(R_link),
+        townsfolk_character(R_saw)
+  } 1 :-
+    first_night_having_ability(P, pixie, t, Order).
+pixie_link(P, P_link, R_saw, t) :-
+    pixie_link(P, P_link, R_saw, PrevTime),
+    has_ability(P, pixie, t, _),
+    time(t), PrevTime = t - 1.
+
+can_recieve_role(P, t) :-
+    has_ability(P, pixie, t, Order),
+    night_order(t, Order, pixie),
+    first_night_having_ability(P, pixie, t, Order).
+
+% Pixie cannot recieve a non-townsfolk, even if droisoned
+:- has_ability(P, pixie, t, Order), night_order(t, Order, pixie), recieves_role(P, t, R), not townsfolk_character(R).
+
+% In a vortox game rather than recieving any player other than one they're linked to, they must specifically recieve an out of play character.
+:- has_ability(P, pixie, t, Order), night_order(t, Order, pixie), is_vortox_at(P, t, Order), recieves_role(P, t, R), role(_, R, t, Order).
+
+correct_role(P, pixie, t, Order, R) :-
+    has_ability(P, pixie, t, Order),
+    pixie_link(P, P_link, _, t),
+    role(P_link, R, t, Order).
+
+has_pixie_ability(P, R_saw, t, Order_die) :-
+    has_ability(P, pixie, t, Order_die),
+    not droisoned(P, t, Order_die),
+    pixie_link(P, P_link, R_saw, t),
+    killed_at(P_link, t, Order_die),
+    mad(P, R_saw, t).
+
+% They have the ability they gained as long as they have the pixie ability
+has_pixie_ability(P, R_saw, t, Order) :-
+    has_ability(P, pixie, t, Order),
+    has_pixie_ability(P, R_saw, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder).
+
+% Similar logic to standard has_ability propogation logic.
+% Once-per-game abilities can be removed, and even-if-dead abilities stay once you're dead.
+has_ability(P, R_saw, t, Order) :-
+    has_pixie_ability(P, R_saw, t, Order),
+    player(P, S),
+    1 { alive(P, t, Order) ; even_if_dead_ability(R_saw) },
+    not spent_ability_in_prev_tick(P, R_saw, t, Order).
+
+% --- 3. Empath (Townsfolk) ---
+can_recieve_number(P, t) :-
+    has_ability(P, empath, t, Order),
+    night_order(t, Order, empath).
+
+correct_number(P, empath, t, Order, N) :-
+    player(P, S),
+    has_ability(P, empath, t, Order),
+    evil_neighbours(S, t, Order, N).
+
+
+% --- 4. Mathematician (Townsfolk) ---
+can_recieve_number(P, t) :-
+    has_ability(P, mathematician, t, Order),
+    night_order(t, Order, mathematician).
+
+
+
+correct_number(P, mathematician, t, Order, 9999) :- player(P, _), Order = 0..8.
+
+
+% --- 5. Gambler (Townsfolk) ---
+can_gamble(P, t) :-
+    has_ability(P, gambler, t, Order),
+    night_order(t, Order, gambler),
+    t > 1.
+
+
+
+killed_at(P, t, Order) :-
+    has_ability(P, gambler, t, Order),
+    night_order(t, Order, gambler),
+    gambles(P, t, At, R),
+    not role(At, R, t, Order),
+    not droisoned(P, t, Order).
+
+
+% --- 6. Undertaker (Townsfolk) ---
+can_recieve_role(P, t) :-
+    has_ability(P, undertaker, t, Order),
+    night_order(t, Order, undertaker),
+    correct_role(P, undertaker, t, Order, _).
+
+correct_role(P, undertaker, t, Order, R) :-
+    role(P, undertaker, t, Order),
+    killed_at(At, t, 0),
+    role(At, R, t, 0).
+
+
+% --- 7. Monk (Townsfolk) ---
+can_point(P, At, t) :-
+    has_ability(P, monk, t, Order),
+    night_order(t, Order, monk),
+    t > 1,
+    player(At, _), P != At.
+
+
+
+monk_protected(At, t, Order) :-
+    points(M, t, At),
+    night_order(t, I_monk, monk),
+    Order > I_monk,
+    has_ability(M, monk, t, Order),
+    not droisoned(M, t, Order).
+
+
+% --- 8. Lycanthrope (Townsfolk) ---
+can_point(P, At, t) :-
+    has_ability(P, lycanthrope, t, Order),
+    night_order(t, Order, lycanthrope),
+    t > 1,
+    player(At, _).
+
+
+
+killed_at(At, t, Order) :-
+    has_ability(P, lycanthrope, t, Order),
+    night_order(t, Order, lycanthrope),
+    points(P, t, At),
+    not droisoned(P, t, Order).
+
+:- killed_at(P2, t, Order2), P2 != At,
+   points(Lycan, t, At),
+   night_order(t, Order1, lycanthrope), Order2 >= Order1,
+   has_ability(Lycan, lycanthrope, t, Order1), not droisoned(Lycan, t, Order1),
+   evil(At).
+
+
+% --- 9. Gossip (Townsfolk) ---
+can_gossip(P, t) :-
+    has_ability(P, gossip, t, 0).
+
+:- gossips(P, t), not can_gossip(P, t).
+
+1 { killed_at(At, t, Order) : player(At) } 1 :-
+    has_ability(P, gossip, t, Order),
+    night_order(t, Order, gossip),
+    gossips(P, t),
+    gossip_was_true(t),
+    not droisoned(P, t, Order).
+
+
+% --- 10. Fool (Townsfolk) ---
+% (Fool spent_ability handled globally in helpers.lp)
+
+
+% --- 11. Tea Lady (Townsfolk) ---
+immortal(P_neighbor, t, Order) :-
+    has_ability(P, tea_lady, t, Order),
+    not droisoned(P, t, Order),
+    alive(S, t, Order), player(P, S),
+    left_living_neighbour(S, L_seat, t, Order), player(L, L_seat), not evil(L),
+    right_living_neighbour(S, R_seat, t, Order), player(R, R_seat), not evil(R),
+    P_neighbor = (L; R).
+
+
+% --- 12. Mayor (Townsfolk) ---
+% Not implemented yet
+
+
+% --- 13. Cannibal (Townsfolk) ---
+has_ability(P, R, t, Order) :-
+    has_ability(P, cannibal, t, Order),
+    killed_at(At, t, 0),
+    role(At, R, t, 0),
+    player(P, S), 1 { alive(P, t, Order) ; even_if_dead_ability(R) }.
+
+
+% --- Damsel (Outsider) ---
+
+
+% --- Drunk (Outsider) ---
+
+
+% --- Puzzlemaster (Outsider) ---
+1 { puzzle_drunk(P, Source, 1, 1) : player(P), townsfolk(P, 1, 1) } 1 :-
+    has_ability(Source, puzzlemaster, 1, 1),
+    t = 1.
+
+% 1. Stage-to-stage tonight
+puzzle_drunk(P, Source, t, Order) :-
+    puzzle_drunk(P, Source, t, Order - 1),
+    prev_tick(t, Order, t, Order - 1),
+    Order > 1.
+
+% 2. Night Stage 1 tonight connects to Day yesterday
+puzzle_drunk(P, Source, t, 1) :-
+    puzzle_drunk(P, Source, PrevTime, PrevOrder),
+    prev_tick(t, 1, PrevTime, PrevOrder),
+    t > 1.
+
+% 3. Day today connects to Night today's end
+puzzle_drunk(P, Source, t, 0) :-
+    puzzle_drunk(P, Source, PrevTime, PrevOrder),
+    prev_tick(t, 0, PrevTime, PrevOrder).
+
+droisoned(P, t, Order) :-
+    puzzle_drunk(P, Source, t, Order),
+    has_ability(Source, puzzlemaster, t, Order),
+    not droisoned(Source, t, Order).
+
+valid_puzzle_guess(P, PDrunk, PLearns, t, Order) :-
+    has_ability(P, puzzlemaster, t, Order),
+    not droisoned(P, t, Order),
+    day(t, Order),
+    player(PDrunk), player(PLearns),
+    puzzle_drunk(PDrunk, P, t, Order),
+    demon(PLearns, t, Order).
+
+valid_puzzle_guess(P, PDrunk, PLearns, t, Order) :-
+    has_ability(P, puzzlemaster, t, Order),
+    not droisoned(P, t, Order),
+    day(t, Order),
+    player(PDrunk), player(PLearns),
+    not puzzle_drunk(PDrunk, P, t, Order),
+    not demon(PLearns, t, Order).
+
+valid_puzzle_guess(P, PDrunk, PLearns, t, Order) :-
+    has_ability(P, puzzlemaster, t, Order),
+    droisoned(P, t, Order),
+    day(t, Order),
+    player(PDrunk), player(PLearns).
+
+:- puzzle_guess(P, PDrunk, PLearns, t), day(t, Order), not valid_puzzle_guess(P, PDrunk, PLearns, t, Order).
+
+
+% --- Barber (Outsider) ---
+:- change_role(P, R, t, Order), Order != 5.
+:- change_role(P, R, t, 5), not barber_died_tonight(t).
+
+barber_died_tonight(t) :-
+    role(B, barber, t, 5),
+    dead(B, t, 5),
+    prev_tick(t, 1, PrevTime, PrevOrder),
+    not dead(B, PrevTime, PrevOrder).
+
+
+% --- 7. Poisoner (Minion) ---
+can_point(P, At, t) :-
+    has_ability(P, poisoner, t, Order),
+    night_order(t, Order, poisoner),
+    player(At, _).
+
+poisoner_poisoned(At, PSource, t, Order) :-
+    points(PSource, t, At),
+    night_order(t, Order, poisoner),
+    has_ability(PSource, poisoner, t, Order),
+    not droisoned(PSource, t, Order).
+
+% Propagate tonight stage-to-stage (but not from Day)
+poisoner_poisoned(At, PSource, t, Order) :-
+    poisoner_poisoned(At, PSource, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    PrevOrder > 0.
+
+droisoned(At, t, Order) :-
+    poisoner_poisoned(At, PSource, t, Order),
+    has_ability(PSource, poisoner, t, Order),
+    not droisoned(PSource, t, Order).
+
+
+% --- 8. DA (Minion) ---
+can_point(P, At, t) :-
+    has_ability(P, da, t, Order),
+    night_order(t, Order, da),
+    player(At, _).
+
+:- role(P, da, t, Order), night_order(t, Order, da), points(P, t, At),
+   role(P, da, t - 1, Order_prev), night_order(t - 1, Order_prev, da), points(P, t - 1, At).
+
+
+
+immortal(At, t, 0) :-
+    role(P, da, t - 1, Order),
+    night_order(t - 1, Order, da),
+    points(P, t - 1, At),
+    has_ability(P, da, t - 1, Order),
+    not droisoned(P, t - 1, Order),
+    day(t, 0).
+
+
+% --- Baron (Minion) ---
+
+
+% --- Mastermind (Minion) ---
+
+
+% --- 9. Pukka (Demon) ---
+can_point(P, At, t) :-
+    has_ability(P, pukka, t, Order),
+    night_order(t, Order, pukka),
+    player(At, _).
+
+pukka_worn_off_at(At, t, Order) :-
+    night_order(t, I_p, pukka),
+    Order > I_p,
+    role(P, pukka, t, Order),
+    not points(P, t, At),
+    player(At, _),
+    Order = 1..8.
+
+pukka_poisoned(At, t, Order) :-
+    points(P, t, At),
+    role(P, pukka, t, Order),
+    night_order(t, Order, pukka),
+    has_ability(P, pukka, t, Order),
+    not droisoned(P, t, Order),
+    not monk_protected(At, t, Order).
+
+pukka_poisoned(At, t, Order) :-
+    pukka_poisoned(At, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    not pukka_worn_off_at(At, t, Order).
+
+droisoned(At, t, Order) :- pukka_poisoned(At, t, Order).
+
+demon_kill_at(At, t, Order) :-
+    role(PSource, pukka, t, Order),
+    night_order(t, I_p, pukka),
+    Order == I_p,
+    points(PSource, t, _),
+    has_ability(PSource, pukka, t, Order),
+    not droisoned(PSource, t, Order),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    pukka_poisoned(At, PrevTime, PrevOrder),
+    not monk_protected(At, t, Order).
+
+
+% --- 10. Vortox (Demon) ---
+can_point(P, At, t) :-
+    has_ability(P, vortox, t, Order),
+    night_order(t, Order, vortox),
+    t > 1,
+    player(At, _).
+
+
+
+demon_kill_at(At, t, Order) :-
+    role(P, vortox, t, Order),
+    night_order(t, I_v, vortox),
+    Order == I_v,
+    points(P, t, At),
+    has_ability(P, vortox, t, Order),
+    not droisoned(P, t, Order),
+    not monk_protected(At, t, Order).
+
+
+% --- 11. Lleech (Demon) ---
+can_point(P, At, t) :-
+    has_ability(P, lleech, t, Order),
+    night_order(t, Order, lleech),
+    player(At, _).
+
+
+
+lleech_host(P, Host, t, Order) :-
+    role(P, lleech, t, Order),
+    points(P, t, Host),
+    first_night_as_role(P, lleech, t, Order),
+    night_order(t, Order, lleech).
+
+% 1. Stage-to-stage tonight
+lleech_host(P, Host, t, Order) :-
+    lleech_host(P, Host, t, Order - 1),
+    prev_tick(t, Order, t, Order - 1),
+    Order > 1.
+
+% 2. Night Stage 1 tonight connects to Day yesterday
+lleech_host(P, Host, t, 1) :-
+    lleech_host(P, Host, PrevTime, PrevOrder),
+    prev_tick(t, 1, PrevTime, PrevOrder),
+    t > 1.
+
+% 3. Day today connects to Night today's end
+lleech_host(P, Host, t, 0) :-
+    lleech_host(P, Host, PrevTime, PrevOrder),
+    prev_tick(t, 0, PrevTime, PrevOrder).
+
+:- lleech_host(_, Host, t, Order), evil(Host).
+
+droisoned(Host, t, Order) :-
+    lleech_host(P, Host, t, Order),
+    not droisoned(P, t, Order).
+
+immortal(P, t, Order) :-
+    role(P, lleech, t, Order),
+    not droisoned(P, t, Order),
+    lleech_host(P, Host, t, Order),
+    alive(Host, t, Order).
+
+killed_at(P, t, Order) :-
+    role(P, lleech, t, Order),
+    lleech_host(P, Host, t, Order),
+    not droisoned(P, t, Order),
+    killed_at(Host, t, Order).
+
+demon_kill_at(At, t, Order) :-
+    has_ability(P, lleech, t, Order),
+    night_order(t, I_l, lleech),
+    Order == I_l,
+    points(P, t, At),
+    not droisoned(P, t, Order),
+    not first_night_as_role(P, lleech, t, Order),
+    not monk_protected(At, t, Order).
+
+% Role propagation rules
+#external change_role(P, R, t, Order) : player(P, S), time(t), Order = 0..8, script_role(R).
+
+role(P, R, 1, 1) :- starting_role(P, R), t = 1.
+
+role(P, R, t, Order) :-
+    role(P, R, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    not change_role(P, _, t, Order).
+
+role(P, R, t, Order) :-
+    change_role(P, R, t, Order).

@@ -303,6 +303,10 @@ class QuantumGame:
         self._valid_player(player)
         return f"recieves_role({player.lower()}, {self.now()}, {role.lower()})."
 
+    def mad(self, player: str, role: str) -> str:
+        self._valid_player(player)
+        return f"mad({player.lower()}, {role.lower()}, {self.now()})."
+
     def puzzle_guess(self, player: str, guess: str, learns: str) -> str:
         self._valid_player(player)
         return f"puzzle_guess({player.lower()}, {guess.lower()}, {learns.lower()}, {self.now()})."
