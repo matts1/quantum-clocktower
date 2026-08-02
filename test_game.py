@@ -488,7 +488,61 @@ class GameTest(unittest.TestCase):
         pass
 
     def test_puzzlemaster(self):
-        pass
+        game = TestGame(
+            players = 8,
+            demon = "lleech",
+            good = ["puzzlemaster", "clockmaker", "tea_lady", "mayor", "gossip"],
+            minions = ["poisoner"]
+        )
+        game.run(night = [
+            game.point("lleech", "tea_lady"),
+            game.point("poisoner", "tea_lady"),
+            game.recieve_number("clockmaker", 2)
+        ])
+        # To have gotten wrong info, clockmaker must be the puzzle-drunk.
+        game.assert_true("puzzle_drunk(clockmaker, puzzlemaster, 1)")
+        
+        night = [
+            game.point("lleech", "lleech"),
+            game.point("poisoner", "tea_lady"),
+        ]
+        # A different player cannot puzzle-guess even if it would be valid.
+        game.assert_rejects(
+            day = [game.puzzle_guess("gossip", "clockmaker", "puzzlemaster")],
+            night = night,
+        )
+        # Puzzle-guess correctly, you must learn the demon
+        game.assert_rejects(
+            day = [game.puzzle_guess("puzzlemaster", "clockmaker", "tea_lady")],
+            night = night,
+        )
+        game.assert_accepts(
+            day = [game.puzzle_guess("puzzlemaster", "clockmaker", "lleech")],
+            night = night,
+        )
+
+        # Puzzle-guess wrongly, you cannot learn the demon
+        game.assert_accepts(
+            day = [game.puzzle_guess("puzzlemaster", "mayor", "tea_lady")],
+            night = night,
+        )
+        game.assert_rejects(
+            day = [game.puzzle_guess("puzzlemaster", "mayor", "lleech")],
+            night = night,
+        )
+
+        game.run(night = [
+            game.point("lleech", "lleech"),
+            game.point("poisoner", "puzzlemaster"),
+        ])
+        # Now we're poisoned we can make an invalid puzzle-guess
+        game.assert_accepts(
+            day = [game.puzzle_guess("puzzlemaster", "mayor", "lleech")],
+            night = [
+                game.point("lleech", "lleech"),
+                game.point("poisoner", "tea_lady"),
+            ],
+        )
 
     def test_barber(self):
         pass

@@ -290,29 +290,17 @@ has_ability(P, R, t, Order) :-
 
 
 % --- Puzzlemaster (Outsider) ---
-1 { puzzle_drunk(P, Source, 1, 1) : player(P), townsfolk(P, 1, 1) } 1 :-
-    has_ability(Source, puzzlemaster, 1, 1),
-    t = 1.
+% We create a custom puzzlemaster that can only drunk townsfolk.
+1 { puzzle_drunk(P, Source, t) : player(P), townsfolk(P, t, 1) } 1 :-
+    first_night_having_ability(Source, puzzlemaster, t, 1).
 
-% 1. Stage-to-stage tonight
-puzzle_drunk(P, Source, t, Order) :-
-    puzzle_drunk(P, Source, t, Order - 1),
-    prev_tick(t, Order, t, Order - 1),
-    Order > 1.
-
-% 2. Night Stage 1 tonight connects to Day yesterday
-puzzle_drunk(P, Source, t, 1) :-
-    puzzle_drunk(P, Source, PrevTime, PrevOrder),
-    prev_tick(t, 1, PrevTime, PrevOrder),
-    t > 1.
-
-% 3. Day today connects to Night today's end
-puzzle_drunk(P, Source, t, 0) :-
-    puzzle_drunk(P, Source, PrevTime, PrevOrder),
-    prev_tick(t, 0, PrevTime, PrevOrder).
+puzzle_drunk(P, Source, t) :-
+    puzzle_drunk(P, Source, PrevTime),
+    has_ability(Source, puzzlemaster, t, _),
+    time(t), PrevTime = t - 1.
 
 droisoned(P, t, Order) :-
-    puzzle_drunk(P, Source, t, Order),
+    puzzle_drunk(P, Source, t),
     has_ability(Source, puzzlemaster, t, Order),
     not droisoned(Source, t, Order).
 
@@ -321,7 +309,7 @@ valid_puzzle_guess(P, PDrunk, PLearns, t, Order) :-
     not droisoned(P, t, Order),
     day(t, Order),
     player(PDrunk), player(PLearns),
-    puzzle_drunk(PDrunk, P, t, Order),
+    puzzle_drunk(PDrunk, P, t),
     demon(PLearns, t, Order).
 
 valid_puzzle_guess(P, PDrunk, PLearns, t, Order) :-
@@ -329,17 +317,18 @@ valid_puzzle_guess(P, PDrunk, PLearns, t, Order) :-
     not droisoned(P, t, Order),
     day(t, Order),
     player(PDrunk), player(PLearns),
-    not puzzle_drunk(PDrunk, P, t, Order),
+    not puzzle_drunk(PDrunk, P, t),
     not demon(PLearns, t, Order).
 
+% If the puzzlemaster is droisoned they can learn anything
 valid_puzzle_guess(P, PDrunk, PLearns, t, Order) :-
     has_ability(P, puzzlemaster, t, Order),
     droisoned(P, t, Order),
     day(t, Order),
     player(PDrunk), player(PLearns).
 
+% The puzzlemaster does not need to be alive to puzzle-guess. See the character reference.
 :- puzzle_guess(P, PDrunk, PLearns, t), day(t, Order), not valid_puzzle_guess(P, PDrunk, PLearns, t, Order).
-
 
 % --- Barber (Outsider) ---
 :- change_role(P, R, t, Order), Order != 5.

@@ -67,8 +67,10 @@
 * **Ability**: You do not know you are the Drunk. You think you are a Townsfolk character, but you are not.
 
 ### 16. Puzzlemaster
-* **Ability**: 1 player is drunk, even if you die. If you guess (once) who it is, learn the Demon player, but guess wrong & get false info.
+* **Ability**: 1 *townsfolk* player is drunk, even if you die. If you guess (once) who it is, learn the Demon player, but guess wrong & get false info.
+* Special rules: The puzzle-drunk player must be a townsfolk (there are ways to lock in evil players as puzzle-drunk, but puzzlemaster is an outsider ability, so should hurt town).
 * Quantum note: The storyteller reserves the right to limit the number of puzzlemaster guesses.
+* Quantum note: I'll allow you are allowed to puzzle-guess as long as you are not dead in *every* world. Thus, puzzle-guessing while you are dead in *some* worlds does not lock you into being alive.
 
 ### 17. Barber
 * **Ability**: If you died today or tonight, the Demon may choose 2 players (not another Demon) to swap characters.
