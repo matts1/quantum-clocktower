@@ -75,7 +75,7 @@ class QuantumGame:
             sys.exit(1)
         
     def _fresh_control(self) -> clingo.Control:
-        ctl = clingo.Control([])
+        ctl = clingo.Control(["--warn=no-atom-undefined"])
         ctl.configuration.solve.enum_mode = "auto"
         for rule in _RULES:
             try:

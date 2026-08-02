@@ -47,8 +47,6 @@ spent_ability_in_prev_tick(P, R, t, Order) :-
 :- recieves_number(P, t, N), N = 0..12, not can_recieve_number(P, t).
 :- gambles(P, t, At, R), player(At, _), script_role(R), not can_gamble(P, t).
 :- points(P, t, At), player(At, _), not can_point(P, At, t).
-:- points(P, t, At), role(P, Role, t, Order), night_order(t, Order, Role),
-   prev_tick(t, Order, PrevTime, PrevOrder), not alive(At, PrevTime, PrevOrder).
 
 % General Vortox Constraints at Order
 is_vortox_at(P, t, Order) :-
@@ -223,7 +221,8 @@ can_point(P, At, t) :-
     has_ability(P, lycanthrope, t, Order),
     night_order(t, Order, lycanthrope),
     t > 1,
-    player(At, _).
+    player(At, _),
+    prev_tick(t, Order, PrevTime, PrevOrder), alive(At, PrevTime, PrevOrder).
 
 
 
@@ -262,9 +261,11 @@ can_gossip(P, t) :-
 immortal(P_neighbor, t, Order) :-
     has_ability(P, tea_lady, t, Order),
     not droisoned(P, t, Order),
-    alive(S, t, Order), player(P, S),
-    left_living_neighbour(S, L_seat, t, Order), player(L, L_seat), not evil(L),
-    right_living_neighbour(S, R_seat, t, Order), player(R, R_seat), not evil(R),
+    % We need to use the previous tick, because otherwise you create a circular dependency.
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    alive(S, PrevTime, PrevOrder), player(P, S),
+    left_living_neighbour(S, L_seat, PrevTime, PrevOrder), player(L, L_seat), not evil(L),
+    right_living_neighbour(S, R_seat, PrevTime, PrevOrder), player(R, R_seat), not evil(R),
     P_neighbor = (L; R).
 
 
@@ -377,7 +378,8 @@ droisoned(At, t, Order) :-
 can_point(P, At, t) :-
     has_ability(P, da, t, Order),
     night_order(t, Order, da),
-    player(At, _).
+    player(At, _),
+    prev_tick(t, Order, PrevTime, PrevOrder), alive(At, PrevTime, PrevOrder).
 
 :- role(P, da, t, Order), night_order(t, Order, da), points(P, t, At),
    role(P, da, t - 1, Order_prev), night_order(t - 1, Order_prev, da), points(P, t - 1, At).

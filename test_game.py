@@ -325,10 +325,57 @@ class GameTest(unittest.TestCase):
         pass
 
     def test_fool(self):
-        pass
+        game = TestGame(
+            good = ["fool", "tea_lady", "mayor", "gossip"],
+            minions = ["poisoner"],
+        )
+
+        game.run(night = [
+            game.point("poisoner", "mayor")
+        ])
+        game.assert_true(f"alive(fool, {game.now()})")
+
+        # Tea lady protected
+        game.run(execution = "fool", night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("d", "tea_lady"),
+        ])
+        game.assert_true(f"alive(fool, {game.now()})")
+
+        # Fool must survive 
+        game.assert_accepts(execution = "fool", night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("d", "tea_lady"),
+            f"alive(fool, {game.now()}).",
+        ])
+        # Fool must die if they're poisoned.
+        game.assert_accepts(execution = None, night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("d", "tea_lady"),
+            f"alive(fool, {game.now()}).",
+        ])
+
+        # Fool must die if you target them twice.
+        game.assert_accepts(execution = "fool", night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("d", "fool"),
+            f"dead(fool, {game.now()}).",
+        ])
 
     def test_tea_lady(self):
-        pass
+        game = TestGame(
+            good = ["fool", "tea_lady", "gossip", "mayor"],
+            order = ["d", "fool", "m1", "tea_lady", "gossip", "mayor"]
+        )
+        game.run(night = [])
+
+        # We don't protect evil neighbours
+        game.run(execution = "m1", night = [
+            # Saved!
+            game.point("d", "gossip"),
+        ])
+        game.assert_true(f"dead(m1, {game.day()}).")
+        game.assert_true(f"alive(gossip, {game.day()}).")
 
     def test_mayor(self):
         pass
