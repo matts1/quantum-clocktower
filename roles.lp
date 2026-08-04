@@ -180,7 +180,7 @@ can_gamble(P, t) :-
     night_order(t, Order, gambler),
     t > 1.
 
-killed_at(P, t, Order) :-
+try_kill(P, t, Order) :-
     has_ability(P, gambler, t, Order),
     night_order(t, Order, gambler),
     gambles(P, t, At, R),
@@ -229,7 +229,7 @@ lycan_killed(P, At, t, Order) :-
     points(P, t, At),
     not evil(At).
 
-killed_at(At, t, Order) :-
+try_kill(At, t, Order) :-
     lycan_killed(P, At, t, Order),
     not droisoned(P, t, Order).
 
@@ -247,7 +247,7 @@ can_gossip(P, t) :-
 
 :- gossips(P, t), not can_gossip(P, t).
 
-1 { killed_at(At, t, Order) : player(At) } 1 :-
+1 { try_kill(At, t, Order) : player(At) } 1 :-
     has_ability(P, gossip, t, Order),
     night_order(t, Order, gossip),
     gossips(P, t),
@@ -272,7 +272,23 @@ immortal(P_neighbor, t, Order) :-
 
 
 % --- 12. Mayor (Townsfolk) ---
-% Not implemented yet
+% Choose a player to kill instead of the Mayor (can be the Mayor themselves to not bounce)
+1 { mayor_bounce(Mayor, At, t, Order) : player(At), prev_tick(t, Order, PrevTime, PrevOrder), alive(At, PrevTime, PrevOrder) } 1 :-
+    try_kill(Mayor, t, Order),
+    has_ability(Mayor, mayor, t, Order),
+    not droisoned(Mayor, t, Order),
+    night(t, Order).
+
+% If the kill bounces to another player (At != Mayor):
+% The Mayor becomes immortal for this stage to prevent their own death.
+immortal(Mayor, t, Order) :-
+    mayor_bounce(Mayor, At, t, Order),
+    At != Mayor.
+
+% The redirected target receives the try_kill instead.
+try_kill(At, t, Order) :-
+    mayor_bounce(Mayor, At, t, Order),
+    At != Mayor.
 
 
 % --- 13. Cannibal (Townsfolk) ---

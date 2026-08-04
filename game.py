@@ -9,6 +9,18 @@ logger = logging.getLogger(__name__)
 
 _RULES = list(pathlib.Path(__file__).parent.glob("*.lp"))
 
+def _false(statement: str) -> str:
+    statement = statement.strip()
+    if not statement.endswith("."):
+        statement += "."
+    if statement.startswith(":- "):
+        return ":- not " + statement[3:]
+    else:
+        return ":- " + statement
+
+def _true(statement: str) -> str:
+    return _false(_false(statement))
+
 class QuantumGame:
     def __init__(
         self, 
@@ -48,16 +60,16 @@ class QuantumGame:
         # Reject worlds where these facts are *not* true.
         # We use a double-inverse because these are inferences based on the player's role,
         # not facts.
-        facts.append(f":- not starting_demon({demon}).")
+        facts.append(_true(f"starting_demon({demon})."))
         for m in minions:
-            facts.append(f":- not starting_minion({m}).")
+            facts.append(_true(f"starting_minion({m})."))
         for b in bluffs:
-            facts.append(f":- starting_role(_, {b}).")
+            facts.append(_false(f"starting_role(_, {b})."))
         if damsel:
-            facts.append(":- not starting_role(_, damsel).")
+            facts.append(_true("starting_role(_, damsel)."))
         elif damsel == False:
             # damsel can be None, but only in tests.
-            facts.append(":- starting_role(_, damsel).")
+            facts.append(_false("starting_role(_, damsel)."))
             
         if initial_constraints:
             facts.extend(initial_constraints)
@@ -259,7 +271,7 @@ class QuantumGame:
         self.print_timeline()
 
     def assert_true(self, statement: str, night_ended: bool = False):
-        constraint = f":- {statement.rstrip('.')}."
+        constraint = _false(statement)
         if self.solvable([constraint], night_ended=night_ended):
             ctl = self._solve_fresh([constraint], night_ended=night_ended)
             model_symbols = []
@@ -271,7 +283,7 @@ class QuantumGame:
             raise AssertionError(f"Assertion failed: '{statement}' is not guaranteed to be true.")
 
     def assert_false(self, statement: str, night_ended: bool = False):
-        constraint = f":- not {statement.rstrip('.')}."
+        constraint = _true(statement)
         if self.solvable([constraint], night_ended=night_ended):
             ctl = self._solve_fresh([constraint], night_ended=night_ended)
             model_symbols = []
@@ -283,11 +295,9 @@ class QuantumGame:
             raise AssertionError(f"Assertion failed: '{statement}' is not guaranteed to be false.")
 
     def assert_maybe(self, statement: str):
-        constraint_false = f":- {statement.rstrip('.')}."
-        constraint_true = f":- not {statement.rstrip('.')}."
-        if not self.solvable([constraint_false]):
+        if not self.solvable([_false(statement)]):
             raise AssertionError(f"Assertion failed: '{statement}' is guaranteed to be true (not maybe).")
-        if not self.solvable([constraint_true]):
+        if not self.solvable([_true(statement)]):
             raise AssertionError(f"Assertion failed: '{statement}' is guaranteed to be false (not maybe).")
 
     def point(self, player: str, target: str) -> str:
@@ -322,11 +332,11 @@ class QuantumGame:
 
     def is_dead(self, player: str) -> str:
         self._valid_player(player)
-        return f"dead({player.lower()}, {self.now()})."
+        return _false(f"alive({player.lower()}, {self.now()}).")
 
     def is_alive(self, player: str) -> str:
         self._valid_player(player)
-        return f"alive({player.lower()}, {self.now()})."
+        return _false(f"dead({player.lower()}, {self.now()}).")
 
     def _valid_player(self, player):
         assert player.lower() in self.players, f"Invalid player name {player}"

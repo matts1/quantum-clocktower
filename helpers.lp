@@ -121,6 +121,8 @@ alive(P, t, Order) :-
     time(t), Order = 0..8.
 
 
+
+
 % Seat-based life status
 dead(S, t, Order) :- player(P, S), dead(P, t, Order).
 alive(S, t, Order) :- player(P, S), alive(P, t, Order).

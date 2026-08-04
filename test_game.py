@@ -444,20 +444,20 @@ class GameTest(unittest.TestCase):
         game.assert_accepts(execution = "fool", night = [
             game.point("poisoner", "tea_lady"),
             game.point("d", "tea_lady"),
-            f"alive(fool, {game.now()}).",
+            game.is_alive("fool"),
         ])
         # Fool must die if they're poisoned.
         game.assert_accepts(execution = None, night = [
             game.point("poisoner", "tea_lady"),
             game.point("d", "tea_lady"),
-            f"alive(fool, {game.now()}).",
+            game.is_alive("fool"),
         ])
-
+ 
         # Fool must die if you target them twice.
         game.assert_accepts(execution = "fool", night = [
             game.point("poisoner", "tea_lady"),
             game.point("d", "fool"),
-            f"dead(fool, {game.now()}).",
+            game.is_dead("fool"),
         ])
 
     def test_tea_lady(self):
@@ -476,7 +476,59 @@ class GameTest(unittest.TestCase):
         game.assert_true(f"alive(gossip, {game.day()}).")
 
     def test_mayor(self):
-        pass
+        game = TestGame(
+            players = 8,
+        demon = "lleech",
+        good = ["mayor", "monk", "tea_lady", "fool", "lycanthrope", "damsel"],
+            minions = ["poisoner"]
+        )
+        game.run(night = [
+            game.point("poisoner", "mayor"),
+        game.point("lleech", "damsel"),
+        ])
+
+        # Droisoned mayor must die
+        game.assert_rejects(execution = "tea_lady", night = [
+            game.point("poisoner", "mayor"),
+            game.point("lleech", "mayor"),
+            game.point("monk", "lleech"),
+            game.point("lycanthrope", "poisoner"),
+            game.is_alive('mayor')
+        ])
+
+        # mayor doesn't bounce if they wouldn't have died
+        game.assert_rejects(execution = "monk", night = [
+            game.point("poisoner", "mayor"),
+            game.point("lleech", "mayor"),
+            game.point("monk", "damsel"),
+            game.point("lycanthrope", "poisoner"),
+            f":- not 2 {{ dead(P, {game.now()}) : player(P) }}."
+        ])
+
+        game.run(execution = "tea_lady", night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("monk", "damsel"),
+            game.point("lleech", "mayor"),
+            game.point("lycanthrope", "poisoner"),
+        ])
+
+        # Allowed to not bounce
+        game.assert_maybe(game.is_alive("mayor"))
+        # Allowed to bounce to a monk protected damsel
+        game.assert_true(game.is_alive("damsel"))
+        game.assert_maybe(game.is_alive("poisoner"))
+        # fool can be spent but cannot be dead
+        game.assert_true(game.is_alive("fool"))
+
+        # Sober mayor can bounce a Lycanthrope kill
+        game.run(night = [
+            game.point("poisoner", "tea_lady"),
+            game.point("monk", "lleech"),
+            game.point("lycanthrope", "mayor"),
+            game.point("lleech", "poisoner"),
+        ])
+        game.assert_maybe(game.is_alive("mayor"))
+        game.assert_maybe(game.is_alive("monk"))
 
     def test_cannibal(self):
         pass
