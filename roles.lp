@@ -58,7 +58,7 @@ spent_ability_in_prev_tick(P, R, t, Order) :-
 is_vortox_at(P, t, Order) :-
     role(V, vortox, t, Order),
     not droisoned(V, t, Order),
-    player(P, _),
+    townsfolk(P, t, Order),
     not monk_protected(P, t, Order).
 
 % Rule out all worlds where players recieve true info in a vortox game at their waking stage
@@ -319,6 +319,46 @@ player_loses(Target, t, 0) :-
     not droisoned(Target, t, 0).
 
 % --- Drunk (Outsider) ---
+
+% If the drunk exists, it must be a token not in the bag and not a demon bluff.
+1 { drunk_token(R) : townsfolk_character(R), not starting_role(_, R), not bluff(R) } 1 :-
+    starting_role(_, drunk).
+
+% Someone with the drunk *token* must think they have that ability.
+drunk_fake_role(P, R, t, Order) :-
+    drunk_token(R),
+    role(P, drunk, t, Order),
+    starting_role(P, drunk).
+
+% Someone with the drunk ability gains a new ability each day or when they first gain the drunk ability
+1 { fresh_drunk_ability(P, R, t, 0) : townsfolk_character(R) } 1 :-
+    not role(P, drunk, t, 0),
+    has_ability(P, drunk, t, 0).
+
+1 { fresh_drunk_ability(P, R, t, Order) : townsfolk_character(R) } 1 :-
+    not role(P, drunk, t, Order),
+    has_ability(P, drunk, t, Order),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    not has_ability(P, drunk, PrevTime, PrevOrder),
+    Order > 0.
+
+% Someone with the drunk ability persists with that ability for the rest of the night.
+drunk_fake_role(P, R, t, Order) :-
+    fresh_drunk_ability(P, R, t, Order).
+
+drunk_fake_role(P, R, t, Order) :-
+    not fresh_drunk_ability(P, _, t, Order),
+    drunk_fake_role(P, R, t, Order - 1),
+    Order > 0.
+
+% The Drunk gains the ability of their fake role for that tick
+has_ability(P, R, t, Order) :-
+    drunk_fake_role(P, R, t, Order),
+    can_keep_ability(P, R, t, Order).
+
+% The Drunk is permanently droisoned while they have the Drunk ability
+droisoned(P, t, Order) :-
+    has_ability(P, drunk, t, Order).
 
 
 % --- Puzzlemaster (Outsider) ---

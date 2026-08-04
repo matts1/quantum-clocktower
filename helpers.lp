@@ -277,6 +277,9 @@ game_ended(t, Order) :- evil_victory(t, Order).
 :- game_ended(t, Order), tick_exists(t, Order), not allow_game_end(t).
 
 
+#external bluff(R) : script_role(R).
+:- starting_role(P, R), bluff(R).
+
 % Interface predicates for timeline query
 dead_during_day(P, t) :- dead(P, t, 0).
 alive_during_day(P, t) :- alive(P, t, 0).

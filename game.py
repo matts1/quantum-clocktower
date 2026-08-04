@@ -53,6 +53,7 @@ class QuantumGame:
         self._grounded_steps: set[int] = set()
         self._incomplete_night = False
         self.update_timelines = update_timelines
+        self.bluffs = [b.lower() for b in bluffs]
         self.ctl = self._fresh_control()
 
         facts = [
@@ -65,8 +66,6 @@ class QuantumGame:
         facts.append(_true(f"starting_demon({demon})."))
         for m in minions:
             facts.append(_true(f"starting_minion({m})."))
-        for b in bluffs:
-            facts.append(_false(f"starting_role(_, {b})."))
         if damsel:
             facts.append(_true("starting_role(_, damsel)."))
         elif damsel == False:
@@ -79,6 +78,8 @@ class QuantumGame:
         self._history.extend(facts)
         self.ctl.add("base", [], "\n".join(facts))
         self.ctl.ground([("base", [])])
+        for b in self.bluffs:
+            self.ctl.assign_external(clingo.Function("bluff", [clingo.Function(b)]), True)
 
         res = self.ctl.solve()
         if not res.satisfiable:
@@ -107,6 +108,8 @@ class QuantumGame:
         ctl = self._fresh_control()
         ctl.add("base", [], "\n".join(self._history))
         ctl.ground([("base", [])])
+        for b in self.bluffs:
+            ctl.assign_external(clingo.Function("bluff", [clingo.Function(b)]), True)
         for t in range(1, self._time + 1):
             ctl.ground([("step", [clingo.Number(t)])])
             if t < self._time or night_ended:

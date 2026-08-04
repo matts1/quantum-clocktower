@@ -573,7 +573,48 @@ class GameTest(unittest.TestCase):
         ])
 
     def test_drunk(self):
-        pass
+        game = TestGame(
+            players = 6,
+            demon = "vortox",
+            good = ["drunk", "damsel", "cannibal"],
+            bluffs = ["mathematician"]
+        )
+        # The drunk token can't be in the bag
+        game.assert_false("drunk_token(fool)")
+        # The drunk token can't be a bluff
+        game.assert_false("drunk_token(mathematician)")
+
+        # The Drunk's correct Empath number is 1 (neighbor vortox is evil).
+        # Under Vortox, a sober Townsfolk Empath could not receive 1 (true info).
+        # But the Drunk Empath can receive 1 because they are not Vortox-restricted:
+        game.assert_accepts(night = [
+            game.recieve_number("drunk", 1)
+        ])
+
+        # They can also receive any other number (e.g. 0) because they are droisoned:
+        game.run(night = [
+            game.recieve_number("drunk", 0)
+        ])
+        game.assert_accepts(execution = "drunk", night = [
+            game.recieve_role("cannibal", "damsel")
+        ])
+        game.assert_accepts(execution = "drunk", night = [
+            game.recieve_number("cannibal", 0)
+        ])
+        game.assert_rejects(execution = "drunk", night = [
+            # Although the cannibal can have any drunk ability, they may not have *multiple*
+            game.recieve_number("cannibal", 0),
+            game.recieve_role("cannibal", "damsel"),
+        ])
+        game.run(execution = "drunk", night = [
+            game.recieve_number("cannibal", 1)
+        ])
+        game.assert_accepts(night = [
+            game.recieve_number("cannibal", 0),
+        ])
+        game.assert_accepts(execution = "drunk", night = [
+            game.recieve_role("cannibal", "damsel")
+        ])
 
     def test_puzzlemaster(self):
         game = TestGame(

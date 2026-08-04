@@ -69,6 +69,8 @@
 
 ### 15. Drunk
 * **Ability**: You do not know you are the Drunk. You think you are a Townsfolk character, but you are not.
+* Clarification: A drunk is treated the same as a droisoned player who drew a specific character from the bag. If they are the drunk empath, for example, they can only recieve numbers, and no player will be the real empath.
+* A player who gains the drunk ability 
 
 ### 16. Puzzlemaster
 * **Ability**: 1 *townsfolk* player is drunk, even if you die. If you guess (once) who it is, learn the Demon player, but guess wrong & get false info.
