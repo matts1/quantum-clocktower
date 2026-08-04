@@ -546,7 +546,31 @@ class GameTest(unittest.TestCase):
         pass
 
     def test_damsel(self):
-        pass
+        game = TestGame(
+            players = 6,
+            demon = "vortox",
+            good = ["damsel"],
+            minions = ["poisoner"]
+        )
+        game.run(night = [
+            game.point("poisoner", "damsel"),
+        ])
+
+        # Poisoned damsel cannot be guessed successfully
+        game.assert_accepts(execution = "gossip", day = [
+            game.damsel_guess("poisoner", "damsel"),
+        ])
+        game.run(execution = "gossip", day =  [
+            game.damsel_guess("vortox", "damsel"),
+            game.damsel_guess("gossip", "damsel")
+        ], night = [
+            game.point("poisoner", "gossip"),
+            game.point("vortox", "gossip"),
+        ])
+        game.assert_accepts(execution = "poisoner", allow_game_end = True, day = [
+            game.damsel_guess("poisoner", "damsel"),
+            game.evil_wins(),
+        ])
 
     def test_drunk(self):
         pass
@@ -658,7 +682,20 @@ class GameTest(unittest.TestCase):
         pass
 
     def test_mastermind(self):
-        pass
+        # 6 player games so we can ensure no good players wake
+        game = TestGame(
+            players = 6,
+            demon = "vortox",
+            minions = ["mastermind"],
+        )
+        game.run(night = [])
+        # Vortox is dead, can't point at a player.
+        game.assert_rejects(execution = "vortox", night = [game.point("vortox", "gossip")])
+        game.run(execution = "vortox", night = [])
+        game.assert_accepts(execution = None, allow_game_end = True, day = [game.good_wins()])
+        game.assert_accepts(execution = "vortox", allow_game_end = True, day = [game.good_wins()])
+        game.assert_accepts(execution = "mastermind", allow_game_end = True, day = [game.good_wins()])
+        game.assert_accepts(execution = "tea_lady", allow_game_end = True, day = [game.evil_wins()])
 
     def test_pukka(self):
         game = TestGame(demon = "pukka", good = ["empath", "monk", "fool"])
@@ -750,22 +787,6 @@ class GameTest(unittest.TestCase):
  
         # Now that the host is dead, killing the lleech is allowed.
         game.assert_rejects(execution = "lleech")
-
-    def test_mastermind(self):
-        # 6 player games so we can ensure no good players wake
-        game = TestGame(
-            players = 6,
-            demon = "vortox",
-            minions = ["mastermind"],
-        )
-        game.run(night = [])
-        # Vortox is dead, can't point at a player.
-        game.assert_rejects(execution = "vortox", night = [game.point("vortox", "gossip")])
-        game.run(execution = "vortox", night = [])
-        game.assert_accepts(execution = None, allow_game_end = True, day = [game.good_wins()])
-        game.assert_accepts(execution = "vortox", allow_game_end = True, day = [game.good_wins()])
-        game.assert_accepts(execution = "mastermind", allow_game_end = True, day = [game.good_wins()])
-        game.assert_accepts(execution = "tea_lady", allow_game_end = True, day = [game.evil_wins()])
 
 if __name__ == "__main__":
     unittest.main()

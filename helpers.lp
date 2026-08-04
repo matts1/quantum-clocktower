@@ -231,7 +231,7 @@ living_players(t, Order, N) :-
     tick_exists(t, Order),
     N = #count { Player : player(Player, _), alive(Player, t, Order) }.
 
-good_victory(t, 0) :-
+player_wins(P, t, 0) :-
     tick_exists(t, 0),
     prev_tick(t, 0, PrevTime, PrevOrder),
     living_players(PrevTime, PrevOrder, 3),
@@ -243,10 +243,27 @@ evil_win_condition(t, Order) :-
     living_players(t, Order, N),
     N <= 2.
 
-evil_win_condition(t, 0) :-
+player_loses(P, t, 0) :-
     mastermind_active(t - 1, 0),
     mastermind_active(t, 0),
-    executed(P, t, 0),
+    executed(P, t, 0).
+
+% A player winning triggers victory for their team:
+good_victory(t, Order) :-
+    player_wins(P, t, Order),
+    not evil(P).
+
+evil_win_condition(t, Order) :-
+    player_wins(P, t, Order),
+    evil(P).
+
+% A player losing triggers victory for the opposing team:
+good_victory(t, Order) :-
+    player_loses(P, t, Order),
+    evil(P).
+
+evil_win_condition(t, Order) :-
+    player_loses(P, t, Order),
     not evil(P).
 
 % Good win ties within a game state

@@ -301,6 +301,22 @@ has_ability(P, R, t, Order) :-
 
 % --- Damsel (Outsider) ---
 
+#external damsel_guess(Guesser, Target, t) : player(Guesser, SG), player(Target, ST).
+
+% Any minion guess spends the Damsel's ability for all players
+spent_ability(P, damsel, t, 0) :-
+    damsel_guess(Guesser, _, t),
+    role(Guesser, MinionRole, t, 0),
+    minion_character(MinionRole),
+    role(P, damsel, t, 0).
+
+% A minion guessing the damsel makes them lose.
+player_loses(Target, t, 0) :-
+    damsel_guess(Guesser, Target, t),
+    role(Guesser, MinionRole, t, 0),
+    minion_character(MinionRole),
+    has_ability(Target, damsel, t, 0),
+    not droisoned(Target, t, 0).
 
 % --- Drunk (Outsider) ---
 
