@@ -13,6 +13,8 @@ def _false(statement: str) -> str:
     statement = statement.strip()
     if not statement.endswith("."):
         statement += "."
+    if statement.startswith(":- not "):
+        return _false(statement[7:])
     if statement.startswith(":- "):
         return ":- not " + statement[3:]
     else:
@@ -137,7 +139,7 @@ class QuantumGame:
         # Returns a descriptive turn string
         return f"Day/Night {self._time}"
 
-    def commit(self, constraints: list[str], update_timelines: Optional[bool] = None, night_ended: bool = True):
+    def commit(self, constraints: list[str], update_timelines: Optional[bool] = None, night_ended: bool = True, allow_game_end: bool = False):
         """
         Dynamically grounds new tick constraints into the active solver instance
         and updates every player's role timeline in real-time.
@@ -156,6 +158,8 @@ class QuantumGame:
             
         self.ctl.ground(ground_list)
         self.ctl.assign_external(clingo.Function("night_ended", [clingo.Number(self._time)]), night_ended)
+        if allow_game_end:
+            self.ctl.assign_external(clingo.Function("allow_game_end", [clingo.Number(self._time)]), True)
         
         if (update_timelines if update_timelines != None else self.update_timelines):
             possibilities = {p: set() for p in self.players}
@@ -341,14 +345,20 @@ class QuantumGame:
     def _valid_player(self, player):
         assert player.lower() in self.players, f"Invalid player name {player}"
     
-    def run(self, *, day: list[str] = None, execution: str = None, night: Optional[list[str]] = None):
+    def evil_wins(self):
+        return _true(f"evil_victory({self.now()}).")
+
+    def good_wins(self):
+        return _true(f"good_victory({self.now()}).")
+    
+    def run(self, *, day: list[str] = None, execution: str = None, night: Optional[list[str]] = None, allow_game_end: bool = False):
         if self._incomplete_night:
             raise RuntimeError(f"Cannot run day phase of Turn {self._time} twice without completing the night.")
         self._incomplete_night = night is None
         all_constraints = list(night or []) + list(day or [])
         if execution:
             all_constraints.append(self.executes(execution))
-        self.commit(all_constraints, night_ended=not self._incomplete_night)
+        self.commit(all_constraints, night_ended=not self._incomplete_night, allow_game_end=allow_game_end)
         if not self._incomplete_night:
             self._time += 1
 

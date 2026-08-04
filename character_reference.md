@@ -4,6 +4,7 @@
 
 ### 1. Clockmaker
 * **Ability**: You start knowing how many steps from the Demon to its nearest Minion.
+* Clarification: A droisoned / vortoxed clockmaker can recieve a 0
 
 ### 2. Pixie
 * **Ability**: You start knowing 1 in-play Townsfolk. If you were mad that you were this character, you gain their ability when they die.
@@ -17,6 +18,7 @@
 ### 3. Empath
 * **Ability**: Each night, you learn how many of your 2 alive neighbours are evil.
 * Quantum note: This passes through dead neighours in a superposition of dead and alive. The empath number may lock neighbours in as dead / alive.
+* Clarification: A droisoned / vortoxed clockmaker can recieve a 3
 
 ### 4. Mathematician
 * **Ability**: Each night, you learn how many players’ abilities worked abnormally (since dawn) due to another character's ability.
@@ -26,7 +28,7 @@
 
 ### 6. Undertaker
 * **Ability**: Each night*, you learn which character died by execution today.
-* TBD: need to decide if a droisoned undertaker can wake if no player died, or not wake if a player died
+* Clarification: A droisoned / vortoxed clockmaker must still learn a role if and only if a player *died* by execution today.
 
 ### 7. Monk
 * **Ability**: Each night*, choose a player (not yourself): they are safe from the Demon tonight.
@@ -40,6 +42,7 @@
 * **Ability**: Each day, you may make a public statement. Tonight, if it was true, an *alive* player dies.
 * Warning: DO NOT attempt to gossip like you would in a regular game. I strongly recommend not gossiping unless you know eactly what you're doing.
   * In particular, gossiping on day 1 can mean that if a player attempts to lock themselves in as clockmaker by not waking up, they might have locked themselves into an empath who died to the gossip.
+* Custom rule: Gossip will always kill an *alive* player
 
 ### 10. Fool
 * **Ability**: The first time you die, you don't.
@@ -49,7 +52,8 @@
 * Quantum note: If the tea lady is adjacent to a player that *may* be dead, the protection will extend to the player one further along in worlds where they are dead.
 
 ### 12. Mayor
-* **Ability**: If only 3 players live & no execution occurs, your team wins. If you die at night, another player might die instead.
+* **Ability**: If only 3 players live & no execution occurs, your team wins. If you die at night, another *alive* player might die instead.
+* Custom rule: Another *alive* player
 
 ### 13. Cannibal
 * **Ability**: You have the ability of the recently killed executee. If they are evil, you are poisoned until a good player dies by execution.

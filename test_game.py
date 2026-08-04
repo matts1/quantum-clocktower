@@ -484,7 +484,7 @@ class GameTest(unittest.TestCase):
         )
         game.run(night = [
             game.point("poisoner", "mayor"),
-        game.point("lleech", "damsel"),
+            game.point("lleech", "damsel"),
         ])
 
         # Droisoned mayor must die
@@ -521,14 +521,26 @@ class GameTest(unittest.TestCase):
         game.assert_true(game.is_alive("fool"))
 
         # Sober mayor can bounce a Lycanthrope kill
-        game.run(night = [
+        game.run(execution = "monk", night = [
             game.point("poisoner", "tea_lady"),
-            game.point("monk", "lleech"),
             game.point("lycanthrope", "mayor"),
             game.point("lleech", "poisoner"),
         ])
         game.assert_maybe(game.is_alive("mayor"))
-        game.assert_maybe(game.is_alive("monk"))
+
+        # Execute fool. Lycan doesn't wake, locking them in as the mayor bounce.
+        game.run(execution = "fool", night = [
+            game.point("lleech", "lycanthrope"),
+        ])
+        game.run(execution = "fool", night = [
+            game.point("lleech", "lycanthrope"),
+        ])
+
+        # Now in final 3 of lleech, damsel (host), and mayor.
+        game.assert_true(f"living_players({game.now()}, 0, 3).")
+        game.assert_accepts(execution = None, allow_game_end = True, day = [game.good_wins()])
+        game.assert_accepts(execution = "damsel", allow_game_end = True, day = [game.good_wins()])
+        game.assert_rejects(execution = "lleech", allow_game_end = True, day = [game.good_wins()])
 
     def test_cannibal(self):
         pass
@@ -738,6 +750,22 @@ class GameTest(unittest.TestCase):
  
         # Now that the host is dead, killing the lleech is allowed.
         game.assert_rejects(execution = "lleech")
+
+    def test_mastermind(self):
+        # 6 player games so we can ensure no good players wake
+        game = TestGame(
+            players = 6,
+            demon = "vortox",
+            minions = ["mastermind"],
+        )
+        game.run(night = [])
+        # Vortox is dead, can't point at a player.
+        game.assert_rejects(execution = "vortox", night = [game.point("vortox", "gossip")])
+        game.run(execution = "vortox", night = [])
+        game.assert_accepts(execution = None, allow_game_end = True, day = [game.good_wins()])
+        game.assert_accepts(execution = "vortox", allow_game_end = True, day = [game.good_wins()])
+        game.assert_accepts(execution = "mastermind", allow_game_end = True, day = [game.good_wins()])
+        game.assert_accepts(execution = "tea_lady", allow_game_end = True, day = [game.evil_wins()])
 
 if __name__ == "__main__":
     unittest.main()

@@ -200,15 +200,65 @@ any_demon_alive(t, Order) :-
 tick_exists(t, Order) :- day(t, Order).
 tick_exists(t, Order) :- night(t, Order).
 
-game_ended(t, Order) :-
-    tick_exists(t, Order),
-    not any_demon_alive(t, Order).
+demon_died_by_execution(t) :-
+    role(P, R, t, 0),
+    demon_character(R),
+    killed_at(P, t, 0),
+    prev_tick(t, 0, PrevTime, PrevOrder),
+    alive(P, PrevTime, PrevOrder).
 
-game_ended(t, Order) :-
-    tick_exists(t, Order),
-    #count { S : alive(S, t, Order) } <= 2.
+mastermind_candidate(t, Order) :-
+    demon_died_by_execution(t),
+    tick(t, Order).
+mastermind_candidate(t, 0) :-
+    demon_died_by_execution(t - 1),
+    tick(t, 0).
 
-:- game_ended(t, Order), tick_exists(t, Order).
+mastermind_active(t, Order) :-
+    mastermind_candidate(t, Order),
+    has_ability(P, mastermind, t, Order),
+    not droisoned(P, t, Order).
+
+good_victory(t, Order) :-
+    tick_exists(t, Order),
+    not any_demon_alive(t, Order),
+    not mastermind_active(t, Order).
+good_victory(t, Order) :-
+    good_victory(PrevT, PrevOrder),
+    prev_tick(t, Order, PrevT, PrevOrder).
+
+living_players(t, Order, N) :-
+    tick_exists(t, Order),
+    N = #count { Player : player(Player, _), alive(Player, t, Order) }.
+
+good_victory(t, 0) :-
+    tick_exists(t, 0),
+    prev_tick(t, 0, PrevTime, PrevOrder),
+    living_players(PrevTime, PrevOrder, 3),
+    not executed(_, t, 0),
+    has_ability(P, mayor, t, 0),
+    not droisoned(P, t, 0).
+
+evil_win_condition(t, Order) :-
+    living_players(t, Order, N),
+    N <= 2.
+
+evil_win_condition(t, 0) :-
+    mastermind_active(t - 1, 0),
+    mastermind_active(t, 0),
+    executed(P, t, 0),
+    not evil(P).
+
+% Good win ties within a game state
+evil_victory(t, Order) :-
+   evil_win_condition(t, Order),
+   not good_victory(t, Order).
+
+game_ended(t, Order) :- good_victory(t, Order).
+game_ended(t, Order) :- evil_victory(t, Order).
+
+:- game_ended(t, Order), tick_exists(t, Order), not allow_game_end(t).
+
 
 % Interface predicates for timeline query
 dead_during_day(P, t) :- dead(P, t, 0).
@@ -216,6 +266,13 @@ alive_during_day(P, t) :- alive(P, t, 0).
 dead_after_night(P, t) :- dead(P, t, M), end_of_night(t, M).
 alive_after_night(P, t) :- alive(P, t, M), end_of_night(t, M).
 
+#external allow_game_end(t).
+
+good_victory(t) :- good_victory(t, _).
+evil_victory(t) :- evil_victory(t, _).
+
+#show good_victory/1.
+#show evil_victory/1.
 #show starting_role/2.
 #show dead_during_day/2.
 #show alive_during_day/2.

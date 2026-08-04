@@ -57,24 +57,30 @@ class TestGame(QuantumGame):
             initial_constraints=constraints,
         )
 
-    def assert_accepts(self, night: list[str] = None, *, day: list[str] = None, execution: str = None):
-        constraints = list(night or []) + list(day or [])
-        if execution:
-            constraints.append(self.executes(execution))
-            
-        night_ended = night is not None
-        if not self.solvable(constraints, night_ended=night_ended):
-            print(f"\n❌ Expected constraints to be accepted, but they were REJECTED:")
-            self.diagnose_unsat(constraints, night_ended=night_ended)
-            raise AssertionError("Constraints rejected by solver.")
-
-    def assert_rejects(self, night: list[str] = None, *, day: list[str] = None, execution: str = None):
+    def assert_accepts(self, night: list[str] = None, *, day: list[str] = None, execution: str = None, allow_game_end: bool = False):
         constraints = list(night or []) + list(day or [])
         if execution:
             constraints.append(self.executes(execution))
             
         night_ended = night is not None
         ctl = self._solve_fresh(constraints, night_ended=night_ended)
+        if allow_game_end:
+            ctl.assign_external(clingo.Function("allow_game_end", [clingo.Number(self._time)]), True)
+        res = ctl.solve()
+        if not res.satisfiable:
+            print(f"\n❌ Expected constraints to be accepted, but they were REJECTED:")
+            self.diagnose_unsat(constraints, night_ended=night_ended)
+            raise AssertionError("Constraints rejected by solver.")
+
+    def assert_rejects(self, night: list[str] = None, *, day: list[str] = None, execution: str = None, allow_game_end: bool = False):
+        constraints = list(night or []) + list(day or [])
+        if execution:
+            constraints.append(self.executes(execution))
+            
+        night_ended = night is not None
+        ctl = self._solve_fresh(constraints, night_ended=night_ended)
+        if allow_game_end:
+            ctl.assign_external(clingo.Function("allow_game_end", [clingo.Number(self._time)]), True)
         model_symbols = []
         def on_model(model):
             nonlocal model_symbols
