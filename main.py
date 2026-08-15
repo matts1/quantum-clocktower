@@ -1,4 +1,5 @@
 from game import QuantumGame
+import os
 
 game = QuantumGame(
     players = [f"p{i + 1}" for i in range(12)],
@@ -14,3 +15,6 @@ game.run(night = [
 ])
 
 game.print_timeline()
+
+# Garbage collection is really slow, this bypasses it.
+os._exit(0)

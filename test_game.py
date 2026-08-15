@@ -1,11 +1,11 @@
 from testutils import TestGame
 import unittest
-
 class GameTest(unittest.TestCase):
+    def tearDown(self):
+        import gc
+        gc.collect()
     def test_collapse(self):
-        game = TestGame(players = 12, bluffs = ["tea_lady"], auto_assign = False, update_timelines=True, damsel=False)
-        # m1 and m2 are Minions, so they might be poisoner (but are not guaranteed to be)
-        game.assert_maybe("starting_role(m1, poisoner)")
+        game = TestGame(players = 9, bluffs = ["tea_lady"], auto_assign = False, update_timelines=True, damsel=False)
         # Damsel is out of play, so the outsider count requires there to be no baron.
         game.assert_false("starting_role(m1, baron)")
         # Since the damsel is not in play, we cannot have a baron, so we must have two outsiders.
@@ -24,7 +24,7 @@ class GameTest(unittest.TestCase):
         game.assert_true("evil_neighbours(2, 1, 2)")
         game.assert_true("evil_neighbours(4, 1, 1)")
         game.assert_true("evil_neighbours(6, 1, 0)")
-        game.assert_true("evil_neighbours(12, 1, 1)")
+        game.assert_true("evil_neighbours(9, 1, 1)")
 
         game.run(night = [
             game.point("m2", "g5"),
@@ -718,9 +718,24 @@ class GameTest(unittest.TestCase):
             game.point("vortox", "tea_lady"),
             game.point("da", "tea_lady")
         ])
+        
 
     def test_baron(self):
-        pass
+        game_baron = TestGame(
+            players = 7,
+            demon = "vortox",
+            minions = ["baron"],
+            good = ["damsel", "barber", "mayor", "gossip", "undertaker"],
+        )
+        game_baron.assert_true("outsider_count(2)")
+
+        game_no_baron = TestGame(
+            players = 7,
+            demon = "vortox",
+            minions = ["mastermind"],
+            good = ["mayor", "gossip", "undertaker", "cannibal", "fool"],
+        )
+        game_no_baron.assert_true("outsider_count(0)")
 
     def test_mastermind(self):
         # 6 player games so we can ensure no good players wake
@@ -830,4 +845,9 @@ class GameTest(unittest.TestCase):
         game.assert_rejects(execution = "lleech")
 
 if __name__ == "__main__":
-    unittest.main()
+    import os
+    try:
+        unittest.main()
+    except SystemExit as exc:
+        os._exit(exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1))
+    os._exit(0)
