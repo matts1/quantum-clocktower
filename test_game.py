@@ -963,7 +963,120 @@ class GameTest(unittest.TestCase):
         )
 
     def test_barber(self):
-        pass
+        game = TestGame(
+            players = 8,
+            demon = "lleech",
+            good = ["barber", "clockmaker", "empath", "gossip", "fool", "mayor"],
+            minions = ["poisoner"],
+            order = ["lleech", "poisoner", "clockmaker", "gossip", "empath", "barber", "fool", "mayor"],
+        )
+        # Cannot swap on Night 1.
+        game.assert_rejects(night = [
+            game.point("lleech", "gossip"),
+            game.point("poisoner", "fool"),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("empath", 0),
+            game.barber_swap("lleech", "clockmaker", "empath"),
+        ])
+        # Night 1: clockmaker learns 1, empath (between gossip & barber) learns 0.
+        game.run(night = [
+            game.point("lleech", "gossip"),
+            game.point("poisoner", "fool"),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("empath", 0),
+        ])
+
+        # Cannot swap if the Barber did not die.
+        game.assert_rejects(night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "lleech"),
+            game.barber_swap("lleech", "clockmaker", "empath"),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("empath", 1),
+        ])
+
+        # Cannot swap if the Barber died while poisoned.
+        game.assert_rejects(night = [
+            game.point("poisoner", "barber"),
+            game.point("lleech", "barber"),
+            game.barber_swap("lleech", "clockmaker", "empath"),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("empath", 1),
+        ])
+
+        # Barber killed at night: non-Demon cannot swap, and cannot swap a player with themself.
+        game.assert_rejects(night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "barber"),
+            game.barber_swap("poisoner", "clockmaker", "empath"),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("empath", 1),
+        ])
+        game.assert_rejects(night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "barber"),
+            game.barber_swap("lleech", "clockmaker", "clockmaker"),
+            game.recieve_number("empath", 0),
+        ])
+        game.assert_accepts(night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "barber"),
+            game.barber_swap("lleech", "clockmaker", "empath"),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("empath", 1),
+        ])
+
+        # Demon may choose not to swap when Barber dies.
+        game.assert_accepts(execution = "barber", night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "lleech"),
+            game.recieve_number("empath", 0),
+        ])
+
+        # Swapping clockmaker and empath when Barber dies by execution (even while Demon is poisoned):
+        # former clockmaker becomes empath (next to poisoner -> 1), former empath becomes fresh clockmaker (1).
+        game.assert_accepts(execution = "barber", night = [
+            game.point("poisoner", "lleech"),
+            game.point("lleech", "mayor"),
+            game.barber_swap("lleech", "clockmaker", "empath"),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("empath", 1),
+        ])
+
+        # Demon swapping with the dead Barber kills the only Demon and wins for good.
+        game.assert_rejects(execution = "barber", night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "lleech"),
+            game.barber_swap("lleech", "lleech", "barber"),
+            game.recieve_number("empath", 0),
+        ])
+        game.assert_accepts(execution = "barber", allow_game_end = True, night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "lleech"),
+            game.barber_swap("lleech", "lleech", "barber"),
+            game.recieve_number("empath", 0),
+            game.good_wins(),
+        ])
+
+        # Demon swapping with Poisoner on Barber's execution: roles swap, alignments stay,
+        # and the Barber cannot trigger a swap again on the following night.
+        game.run(execution = "barber", night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "lleech"),
+            game.barber_swap("lleech", "lleech", "poisoner"),
+            game.recieve_number("empath", 0),
+        ])
+        game.assert_true(f"role(lleech, poisoner, {game.day()})")
+        game.assert_true(f"role(poisoner, lleech, {game.day()})")
+        # Former lleech no longer poisons old host gossip.
+        game.assert_false(f"droisoned(gossip, {game.day()})")
+        # Cannot swap on Night 3.
+        game.assert_rejects(night = [
+            game.point("lleech", "fool"),
+            game.point("poisoner", "mayor"),
+            game.barber_swap("poisoner", "clockmaker", "empath"),
+            game.recieve_number("empath", 0),
+        ])
 
     def test_poisoner(self):
         game = TestGame(minions = ["poisoner"], good = ["empath"])

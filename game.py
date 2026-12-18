@@ -345,6 +345,12 @@ class QuantumGame:
         self._valid_player(player)
         self._valid_player(target)
         return f"gambles({player.lower()}, {self.now()}, {target.lower()}, {role.lower()})."
+
+    def barber_swap(self, demon: str, first: str, second: str) -> str:
+        self._valid_player(demon)
+        self._valid_player(first)
+        self._valid_player(second)
+        return f"barber_swap({demon.lower()}, {first.lower()}, {second.lower()}, {self.now()})."
     
     def executes(self, player: str) -> str:
         self._valid_player(player)

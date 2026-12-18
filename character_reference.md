@@ -81,6 +81,7 @@
 
 ### 17. Barber
 * **Ability**: If you died today or tonight, the Demon may choose 2 players (not another Demon) to swap characters.
+* Note: Barber resolves at night order 5 (after execution, Gambler, Lycanthrope, and Demon kills, and before Gossip).
 
 ---
 

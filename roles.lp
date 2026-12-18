@@ -392,8 +392,7 @@ player_loses(Target, t, 0) :-
 % Someone with the drunk *token* must think they have that ability.
 drunk_fake_role(P, R, t, Order) :-
     drunk_token(R),
-    role(P, drunk, t, Order),
-    starting_role(P, drunk).
+    role(P, drunk, t, Order).
 
 % Someone with the drunk ability gains a new ability each day or when they first gain the drunk ability
 1 { fresh_drunk_ability(P, R, t, 0) : townsfolk_character(R) } 1 :-
@@ -480,14 +479,52 @@ spent_ability(P, puzzlemaster_guess, t, 0) :-
 :- player(P), day(t, 0), 2 { puzzle_guess(P, _, _, t) }.
 
 % --- Barber (Outsider) ---
-:- change_role(P, R, t, Order), Order != 5.
-:- change_role(P, R, t, 5), not barber_died_tonight(t).
+#external barber_swap(D, P1, P2, t) : player(D, _), player(P1, _), player(P2, _).
 
-barber_died_tonight(t) :-
-    role(B, barber, t, 5),
-    dead(B, t, 5),
-    prev_tick(t, 1, PrevTime, PrevOrder),
-    not dead(B, PrevTime, PrevOrder).
+barber_triggered(t, Order) :-
+    night_order(t, Order, barber),
+    killed_at(B, t, Order_die),
+    Order_die >= 0, Order_die < Order,
+    has_ability(B, barber, t, Order_die),
+    not droisoned(B, t, Order_die).
+
+:- barber_swap(_, _, _, t), not night_order(t, _, barber).
+:- barber_swap(_, _, _, t), night_order(t, Order, barber), not barber_triggered(t, Order).
+:- barber_swap(_, P1, P1, t).
+:- barber_swap(D, _, _, t),
+   night_order(t, Order, barber),
+   prev_tick(t, Order, PrevT, PrevO),
+   not demon(D, PrevT, PrevO).
+:- barber_swap(D, _, _, t),
+   night_order(t, Order, barber),
+   prev_tick(t, Order, PrevT, PrevO),
+   not alive(D, PrevT, PrevO).
+% The Demon may swap themself, but not another Demon.
+:- barber_swap(D, P1, _, t),
+   P1 != D,
+   night_order(t, Order, barber),
+   prev_tick(t, Order, PrevT, PrevO),
+   demon(P1, PrevT, PrevO).
+:- barber_swap(D, _, P2, t),
+   P2 != D,
+   night_order(t, Order, barber),
+   prev_tick(t, Order, PrevT, PrevO),
+   demon(P2, PrevT, PrevO).
+:- time(t), 2 { barber_swap(_, _, _, t) }.
+
+change_role(P1, R2, t, Order) :-
+    barber_swap(_, P1, P2, t),
+    night_order(t, Order, barber),
+    barber_triggered(t, Order),
+    prev_tick(t, Order, PrevT, PrevO),
+    role(P2, R2, PrevT, PrevO).
+
+change_role(P2, R1, t, Order) :-
+    barber_swap(_, P1, P2, t),
+    night_order(t, Order, barber),
+    barber_triggered(t, Order),
+    prev_tick(t, Order, PrevT, PrevO),
+    role(P1, R1, PrevT, PrevO).
 
 
 % --- 7. Poisoner (Minion) ---
@@ -642,6 +679,7 @@ lleech_host(P, Host, t, 0) :-
 
 droisoned(Host, t, Order) :-
     lleech_host(P, Host, t, Order),
+    has_ability(P, lleech, t, Order),
     not droisoned(P, t, Order).
 
 immortal(P, t, Order) :-
@@ -668,8 +706,6 @@ demon_kill_at(At, t, Order) :-
     not monk_protected(At, t, Order).
 
 % Role propagation rules
-#external change_role(P, R, t, Order) : player(P, S), time(t), Order = 0..8, script_role(R).
-
 role(P, R, 1, 1) :- starting_role(P, R), t = 1.
 
 role(P, R, t, Order) :-
