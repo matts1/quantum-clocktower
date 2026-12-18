@@ -18,7 +18,7 @@
 ### 3. Empath
 * **Ability**: Each night, you learn how many of your 2 alive neighbours are evil.
 * Quantum note: This passes through dead neighours in a superposition of dead and alive. The empath number may lock neighbours in as dead / alive.
-* Clarification: A droisoned / vortoxed clockmaker can recieve a 3
+* Clarification: A droisoned / vortoxed empath can receive a 3
 
 ### 4. Mathematician
 * **Ability**: Each night, you learn how many players’ abilities worked abnormally (since dawn) due to another character's ability.
@@ -28,12 +28,12 @@
 
 ### 6. Undertaker
 * **Ability**: Each night*, you learn which character died by execution today.
-* Clarification: A droisoned / vortoxed clockmaker must still learn a role if and only if a player *died* by execution today.
+* Clarification: A droisoned / vortoxed undertaker must still learn a role if and only if a player *died* by execution today.
 
 ### 7. Monk
 * **Ability**: Each night*, choose a player (not yourself): they are safe from the Demon tonight.
 
-### 9. Lycanthrope
+### 8. Lycanthrope
 * **Ability**: Each night*, choose a living player: if good, they die, but they are the only player that can die tonight.
 * Note: This goes after gambler but before gossip. So this prevents gossip kills but not dying to gambles.
 * Note: If you pick an unspent fool, they will spend their ability, but also not prevent a kill.
@@ -70,7 +70,7 @@
 ### 15. Drunk
 * **Ability**: You do not know you are the Drunk. You think you are a Townsfolk character, but you are not.
 * Clarification: A drunk is treated the same as a droisoned player who drew a specific character from the bag. If they are the drunk empath, for example, they can only recieve numbers, and no player will be the real empath.
-* A player who gains the drunk ability 
+* A player who gains the drunk ability (for example, a Cannibal after the Drunk dies by execution) is drunk while they have it and thinks they have a single Townsfolk ability, chosen fresh each day or when they first gain the ability.
 
 ### 16. Puzzlemaster
 * **Ability**: 1 *townsfolk* player is drunk, even if you die. If you guess (once) who it is, learn the Demon player, but guess wrong & get false info.
