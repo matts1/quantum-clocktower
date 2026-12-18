@@ -543,7 +543,126 @@ class GameTest(unittest.TestCase):
         game.assert_rejects(execution = "lleech", allow_game_end = True, day = [game.good_wins()])
 
     def test_cannibal(self):
-        pass
+        game = TestGame(
+            players = 8,
+            demon = "lleech",
+            good = ["cannibal", "empath", "undertaker", "fool", "gossip", "damsel"],
+            minions = ["poisoner"],
+            order = ["lleech", "cannibal", "gossip", "empath", "undertaker", "fool", "damsel", "poisoner"],
+        )
+        # Night 1: cannibal doesn't wake; empath sits between gossip and undertaker (0 evil).
+        game.assert_rejects(night = [
+            game.point("lleech", "damsel"),
+            game.point("poisoner", "gossip"),
+            game.recieve_number("empath", 0),
+            game.recieve_number("cannibal", 1),
+        ])
+        game.run(night = [
+            game.point("lleech", "damsel"),
+            game.point("poisoner", "gossip"),
+            game.recieve_number("empath", 0),
+        ])
+
+        # Executing the Fool (who survives) does not grant the Cannibal an ability.
+        game.assert_rejects(execution = "fool", night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_number("empath", 0),
+            game.is_dead("fool"),
+        ])
+
+        # Execute Empath -> Cannibal gains Empath (neighbors lleech and gossip -> 1 evil).
+        game.assert_rejects(execution = "empath", night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_role("undertaker", "empath"),
+        ])
+        game.assert_rejects(execution = "empath", night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_role("undertaker", "empath"),
+            game.recieve_number("cannibal", 0),
+        ])
+        game.run(execution = "empath", night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_role("undertaker", "empath"),
+            game.recieve_number("cannibal", 1),
+        ])
+
+        # No execution on Day 3 -> Cannibal keeps Empath ability.
+        game.assert_rejects(execution = None, night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+        ])
+        game.assert_accepts(execution = None, night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_number("cannibal", 1),
+        ])
+
+        # Executing already-dead Empath again does not wake Undertaker; Cannibal keeps Empath.
+        game.assert_rejects(execution = "empath", night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_role("undertaker", "empath"),
+            game.recieve_number("cannibal", 1),
+        ])
+        game.assert_accepts(execution = "empath", night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_number("cannibal", 1),
+        ])
+
+        # Execute Undertaker -> Cannibal gains Undertaker and learns undertaker.
+        game.assert_rejects(execution = "undertaker", night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_role("cannibal", "gossip"),
+        ])
+        game.assert_accepts(execution = "undertaker", night = [
+            game.point("poisoner", "gossip"),
+            game.point("lleech", "lleech"),
+            game.recieve_role("cannibal", "undertaker"),
+        ])
+
+        # Execute evil Poisoner -> Cannibal is poisoned until a good player dies by execution.
+        # Can stay asleep (pretending passive Townsfolk) or fake-point as Monk without protecting.
+        game.assert_accepts(execution = "poisoner", night = [
+            game.point("cannibal", "gossip"),
+            game.point("lleech", "gossip"),
+            game.recieve_role("undertaker", "poisoner"),
+            game.is_dead("gossip"),
+        ])
+        game.assert_rejects(execution = "poisoner", night = [
+            game.point("cannibal", "gossip"),
+            game.point("lleech", "gossip"),
+            game.recieve_role("undertaker", "poisoner"),
+            game.is_alive("gossip"),
+        ])
+        game.run(execution = "poisoner", night = [
+            game.point("lleech", "lleech"),
+            game.recieve_role("undertaker", "poisoner"),
+        ])
+        game.assert_true(f"droisoned(cannibal, {game.day()})")
+
+        # No execution on Day 4 -> Cannibal remains poisoned.
+        game.run(execution = None, night = [
+            game.point("lleech", "lleech"),
+        ])
+        game.assert_true(f"droisoned(cannibal, {game.day()})")
+
+        # Execute good Gossip -> Cannibal is cured and gains Gossip (no longer wakes as Empath).
+        game.assert_rejects(execution = "gossip", night = [
+            game.point("lleech", "lleech"),
+            game.recieve_role("undertaker", "gossip"),
+            game.recieve_number("cannibal", 1),
+        ])
+        game.run(execution = "gossip", night = [
+            game.point("lleech", "lleech"),
+            game.recieve_role("undertaker", "gossip"),
+        ])
+        game.assert_false(f"droisoned(cannibal, {game.day()})")
 
     def test_damsel(self):
         game = TestGame(

@@ -96,7 +96,7 @@ try_kill(P, t, Order) :- demon_kill_at(P, t, Order).
 fool_survives(P, t, Order) :-
     try_kill(P, t, Order),
     not immortal(P, t, Order),
-    role(P, fool, t, Order),
+    has_ability(P, fool, t, Order),
     prev_tick(t, Order, PrevTime, PrevOrder),
     alive(P, PrevTime, PrevOrder),
     not droisoned(P, t, Order),
@@ -106,9 +106,11 @@ spent_ability(P, fool, t, Order) :-
     fool_survives(P, PrevTime, PrevOrder),
     prev_tick(t, Order, PrevTime, PrevOrder).
 
-% try_kill results in death if not immortal and did not survive via Fool ability
+% try_kill results in death if alive, not immortal, and did not survive via Fool ability
 killed_at(P, t, Order) :-
     try_kill(P, t, Order),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    alive(P, PrevTime, PrevOrder),
     not immortal(P, t, Order),
     not fool_survives(P, t, Order).
 

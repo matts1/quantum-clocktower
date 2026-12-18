@@ -57,6 +57,7 @@
 
 ### 13. Cannibal
 * **Ability**: You have the ability of the recently killed executee. If they are evil, you are poisoned until a good player dies by execution.
+* Clarification: When poisoned by an evil executee, the Storyteller may pretend you gained a single Townsfolk ability (chosen each night, or left asleep via a passive Townsfolk); it has no real effect.
 
 ---
 

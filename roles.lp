@@ -197,7 +197,7 @@ can_recieve_role(P, t) :-
     correct_role(P, undertaker, t, Order, _).
 
 correct_role(P, undertaker, t, Order, R) :-
-    role(P, undertaker, t, Order),
+    has_ability(P, undertaker, t, Order),
     killed_at(At, t, 0),
     role(At, R, t, 0).
 
@@ -295,11 +295,74 @@ try_kill(At, t, Order) :-
 
 
 % --- 13. Cannibal (Townsfolk) ---
+% Track the most recently executed player who actually died.
+% Updates at Night stage 1 (after Day's execution ends the day) so an execution cannot
+% affect abilities evaluated during that same execution (e.g. Tea Lady).
+execution_kill_today(t) :- killed_at(_, t, 0).
+
+recent_executee(At, t, 1) :-
+    killed_at(At, t, 0),
+    night(t, 1).
+
+recent_executee(At, t, 1) :-
+    not execution_kill_today(t),
+    recent_executee(At, t, 0),
+    night(t, 1).
+
+recent_executee(At, t, Order) :-
+    recent_executee(At, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    Order != 1.
+
 has_ability(P, R, t, Order) :-
     has_ability(P, cannibal, t, Order),
-    killed_at(At, t, 0),
-    role(At, R, t, 0),
-    player(P, S), 1 { alive(P, t, Order) ; even_if_dead_ability(R) }.
+    recent_executee(At, t, Order),
+    not evil(At),
+    role(At, R, t, Order),
+    can_keep_ability(P, R, t, Order).
+
+% If the Cannibal dies while holding an "even if dead" ability, they retain it.
+cannibal_retained_ability(P, R, t, Order) :-
+    has_ability(P, cannibal, PrevTime, PrevOrder),
+    recent_executee(At, PrevTime, PrevOrder),
+    not evil(At),
+    role(At, R, PrevTime, PrevOrder),
+    even_if_dead_ability(R),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    dead(P, PrevTime, PrevOrder),
+    not spent_ability_in_prev_tick(P, R, t, Order).
+
+cannibal_retained_ability(P, R, t, Order) :-
+    cannibal_retained_ability(P, R, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    not spent_ability_in_prev_tick(P, R, t, Order).
+
+has_ability(P, R, t, Order) :-
+    cannibal_retained_ability(P, R, t, Order).
+
+% If the most recently killed executee is evil, the Cannibal is poisoned until a good
+% player dies by execution, and the Storyteller may pretend they gained a Townsfolk ability.
+droisoned(P, t, Order) :-
+    has_ability(P, cannibal, t, Order),
+    recent_executee(At, t, Order),
+    evil(At).
+
+1 { cannibal_fake_role(P, R, t, 1) : townsfolk_character(R), R != cannibal } 1 :-
+    has_ability(P, cannibal, t, 1),
+    recent_executee(At, t, 1),
+    evil(At).
+
+cannibal_fake_role(P, R, t, Order) :-
+    cannibal_fake_role(P, R, PrevTime, PrevOrder),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    has_ability(P, cannibal, t, Order),
+    recent_executee(At, t, Order),
+    evil(At),
+    Order != 1.
+
+has_ability(P, R, t, Order) :-
+    cannibal_fake_role(P, R, t, Order),
+    can_keep_ability(P, R, t, Order).
 
 
 % --- Damsel (Outsider) ---
@@ -569,6 +632,8 @@ immortal(P, t, Order) :-
 
 killed_at(P, t, Order) :-
     role(P, lleech, t, Order),
+    prev_tick(t, Order, PrevTime, PrevOrder),
+    alive(P, PrevTime, PrevOrder),
     lleech_host(P, Host, t, Order),
     not droisoned(P, t, Order),
     killed_at(Host, t, Order).
