@@ -22,6 +22,7 @@
 
 ### 4. Mathematician
 * **Ability**: Each night, you learn how many players’ abilities worked abnormally (since dawn) due to another character's ability.
+* Note: Uses the official Mathematician/Drunk jinx (a Drunk yielding false info or failing to act counts). Normal protections blocking a kill or effect (Monk, Tea Lady, Fool, Devil's Advocate, Lycanthrope, Lleech host) do not count as malfunctions; a player's ability counts when it fails or produces wrong info due to another character's drunkenness/poisoning (or Drunk jinx) or the Vortox. Cannibal self-poisoning from eating an evil player does not count on its own, and the Mathematician does not count itself (or another Mathematician ability).
 
 ### 5. Gambler
 * **Ability**: Each night*, choose a player & guess their character: if you guess wrong, you die.

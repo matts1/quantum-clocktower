@@ -170,9 +170,260 @@ can_recieve_number(P, t) :-
     has_ability(P, mathematician, t, Order),
     night_order(t, Order, mathematician).
 
+% Droisoning caused by another character's ability (including the official Drunk jinx),
+% excluding Cannibal's self-poisoning from eating an evil player.
+droisoned(P, t, Order) :- externally_droisoned(P, t, Order).
 
+info_affected_at(Q, t, Order) :- externally_droisoned(Q, t, Order).
+info_affected_at(Q, t, Order) :- is_vortox_at(Q, t, Order).
 
-correct_number(P, mathematician, t, Order, 9999) :- player(P, _), Order = 0..8.
+in_play_other(Q, R, t, Order) :-
+    role(P2, R, t, Order),
+    player(Q),
+    P2 != Q.
+
+% Number-receiving abilities (Clockmaker, Empath) returning wrong info.
+abnormal_ability(Q, t) :-
+    has_ability(Q, R, t, Order),
+    R != mathematician,
+    night_order(t, Order, R),
+    recieves_number(Q, t, N),
+    correct_number(Q, R, t, Order, NWant),
+    N != NWant,
+    info_affected_at(Q, t, Order).
+
+% Undertaker returning wrong role.
+abnormal_ability(Q, t) :-
+    has_ability(Q, undertaker, t, Order),
+    night_order(t, Order, undertaker),
+    recieves_role(Q, t, RGot),
+    correct_role(Q, undertaker, t, Order, RWant),
+    RGot != RWant,
+    info_affected_at(Q, t, Order).
+
+% Pixie shown an out-of-play role (or self), or failing to gain ability while mad due to droisoning.
+abnormal_ability(Q, t) :-
+    has_ability(Q, pixie, t, Order),
+    night_order(t, Order, pixie),
+    first_night_having_ability(Q, pixie, t, Order),
+    recieves_role(Q, t, RGot),
+    not in_play_other(Q, RGot, t, Order),
+    info_affected_at(Q, t, Order).
+
+abnormal_ability(Q, t) :-
+    has_ability(Q, pixie, t, Order),
+    externally_droisoned(Q, t, Order),
+    pixie_link(Q, P_link, R_saw, t),
+    killed_at(P_link, t, Order),
+    mad(Q, R_saw, t).
+
+% Gambler guessing wrong and failing to trigger death due to droisoning.
+abnormal_ability(Q, t) :-
+    has_ability(Q, gambler, t, Order),
+    night_order(t, Order, gambler),
+    gambles(Q, t, At, R),
+    not role(At, R, t, Order),
+    externally_droisoned(Q, t, Order).
+
+% Monk failing to protect target from a Demon effect due to droisoning.
+monk_unprotected_hit(At, t, Order) :-
+    demon_kill_at(At, t, Order),
+    not monk_protected(At, t, Order),
+    prev_tick(t, Order, PT, PO),
+    alive(At, PT, PO).
+
+monk_unprotected_hit(At, t, Order) :-
+    points(Pk, t, At),
+    has_ability(Pk, pukka, t, Order),
+    night_order(t, Order, pukka),
+    not droisoned(Pk, t, Order),
+    not monk_protected(At, t, Order).
+
+monk_unprotected_hit(At, t, Order) :-
+    is_vortox_at(At, t, Order),
+    has_ability(At, R, t, Order),
+    R != mathematician,
+    night_order(t, Order, R),
+    recieves_number(At, t, N),
+    correct_number(At, R, t, Order, NWant),
+    N != NWant.
+
+monk_unprotected_hit(At, t, Order) :-
+    is_vortox_at(At, t, Order),
+    has_ability(At, undertaker, t, Order),
+    night_order(t, Order, undertaker),
+    recieves_role(At, t, RGot),
+    correct_role(At, undertaker, t, Order, RWant),
+    RGot != RWant.
+
+monk_unprotected_hit(At, t, Order) :-
+    is_vortox_at(At, t, Order),
+    has_ability(At, pixie, t, Order),
+    night_order(t, Order, pixie),
+    first_night_having_ability(At, pixie, t, Order),
+    recieves_role(At, t, RGot),
+    not in_play_other(At, RGot, t, Order).
+
+abnormal_ability(Q, t) :-
+    points(Q, t, At),
+    night_order(t, I_monk, monk),
+    Order > I_monk,
+    has_ability(Q, monk, t, Order),
+    externally_droisoned(Q, t, Order),
+    monk_unprotected_hit(At, t, Order).
+
+% Lycanthrope failing to attempt a kill on a living good player due to droisoning.
+abnormal_ability(Q, t) :-
+    lycan_killed(Q, _, t, Order),
+    externally_droisoned(Q, t, Order).
+
+% Gossip failing to attempt a kill after a true statement due to droisoning.
+abnormal_ability(Q, t) :-
+    has_ability(Q, gossip, t, Order),
+    night_order(t, Order, gossip),
+    gossips(Q, t),
+    gossip_was_true(Q, t),
+    externally_droisoned(Q, t, Order).
+
+% Fool dying on first death attempt due to droisoning.
+abnormal_ability(Q, t) :-
+    try_kill(Q, t, Order),
+    has_ability(Q, fool, t, Order),
+    not spent_ability(Q, fool, t, Order),
+    not immortal(Q, t, Order),
+    prev_tick(t, Order, PT, PO),
+    alive(Q, PT, PO),
+    externally_droisoned(Q, t, Order).
+
+% Tea Lady failing to save a good neighbour when both alive neighbours are good due to droisoning.
+abnormal_ability(Q, t) :-
+    has_ability(Q, tea_lady, t, Order),
+    externally_droisoned(Q, t, Order),
+    prev_tick(t, Order, PT, PO),
+    player(Q, S),
+    left_living_neighbour(S, L_seat, PT, PO), player(L, L_seat), not evil(L),
+    right_living_neighbour(S, R_seat, PT, PO), player(R, R_seat), not evil(R),
+    P_neighbor = (L; R),
+    killed_at(P_neighbor, t, Order).
+
+% Mayor failing to win in final 3 with no execution due to droisoning.
+abnormal_ability(Q, t) :-
+    day(t, 0),
+    prev_tick(t, 0, PT, PO),
+    living_players(PT, PO, 3),
+    not executed(_, t, 0),
+    has_ability(Q, mayor, t, 0),
+    externally_droisoned(Q, t, 0).
+
+% Damsel surviving a Minion guess due to droisoning.
+abnormal_ability(Q, t) :-
+    damsel_guess(Guesser, Q, t),
+    role(Guesser, MinionRole, t, 0),
+    minion_character(MinionRole),
+    has_ability(Q, damsel, t, 0),
+    externally_droisoned(Q, t, 0).
+
+% Puzzlemaster learning the wrong outcome on a guess due to droisoning.
+abnormal_ability(Q, t) :-
+    puzzle_guess(Q, PDrunk, PLearns, t),
+    has_ability(Q, puzzlemaster, t, 0),
+    externally_droisoned(Q, t, 0),
+    puzzle_drunk(PDrunk, Q, t),
+    not demon(PLearns, t, 0).
+
+abnormal_ability(Q, t) :-
+    puzzle_guess(Q, PDrunk, PLearns, t),
+    has_ability(Q, puzzlemaster, t, 0),
+    externally_droisoned(Q, t, 0),
+    not puzzle_drunk(PDrunk, Q, t),
+    demon(PLearns, t, 0).
+
+% Barber dying while droisoned (failing to trigger swap).
+abnormal_ability(Q, t) :-
+    night_order(t, O_b, barber),
+    killed_at(Q, t, O_die),
+    O_die >= 0, O_die < O_b,
+    has_ability(Q, barber, t, O_die),
+    externally_droisoned(Q, t, O_die).
+
+% Poisoner failing to apply poison due to droisoning.
+abnormal_ability(Q, t) :-
+    points(Q, t, _),
+    night_order(t, Order, poisoner),
+    has_ability(Q, poisoner, t, Order),
+    externally_droisoned(Q, t, Order).
+
+% Devil's Advocate failing to save an executed target due to droisoning.
+abnormal_ability(Q, t) :-
+    day(t, 0),
+    night_order(t - 1, O_prev, da),
+    points(Q, t - 1, At),
+    has_ability(Q, da, t - 1, O_prev),
+    externally_droisoned(Q, t - 1, O_prev),
+    executed(At, t, 0),
+    killed_at(At, t, 0).
+
+% Demons failing to kill/poison/win due to droisoning.
+abnormal_ability(Q, t) :-
+    has_ability(Q, vortox, t, Order),
+    night_order(t, Order, vortox),
+    points(Q, t, At),
+    externally_droisoned(Q, t, Order),
+    prev_tick(t, Order, PT, PO),
+    alive(At, PT, PO),
+    not monk_protected(At, t, Order).
+
+abnormal_ability(Q, t) :-
+    day(t, 0),
+    has_ability(Q, vortox, t, 0),
+    externally_droisoned(Q, t, 0),
+    not executed(_, t, 0).
+
+abnormal_ability(Q, t) :-
+    has_ability(Q, lleech, t, Order),
+    night_order(t, Order, lleech),
+    not first_night_as_role(Q, lleech, t, Order),
+    points(Q, t, At),
+    externally_droisoned(Q, t, Order),
+    prev_tick(t, Order, PT, PO),
+    alive(At, PT, PO),
+    not monk_protected(At, t, Order).
+
+abnormal_ability(Q, t) :-
+    lleech_host(Q, _, t, Order),
+    night_order(t, Order, lleech),
+    first_night_as_role(Q, lleech, t, Order),
+    externally_droisoned(Q, t, Order).
+
+abnormal_ability(Q, t) :-
+    role(Q, lleech, t, Order),
+    lleech_host(Q, Host, t, Order),
+    killed_at(Host, t, Order),
+    externally_droisoned(Q, t, Order),
+    prev_tick(t, Order, PT, PO),
+    alive(Q, PT, PO).
+
+abnormal_ability(Q, t) :-
+    has_ability(Q, pukka, t, Order),
+    night_order(t, Order, pukka),
+    points(Q, t, At),
+    externally_droisoned(Q, t, Order),
+    not monk_protected(At, t, Order).
+
+abnormal_ability(Q, t) :-
+    has_ability(Q, pukka, t, Order),
+    night_order(t, Order, pukka),
+    points(Q, t, _),
+    externally_droisoned(Q, t, Order),
+    prev_tick(t, Order, PT, PO),
+    pukka_poisoned(At, PT, PO),
+    alive(At, PT, PO),
+    not monk_protected(At, t, Order).
+
+correct_number(P, mathematician, t, Order, N) :-
+    has_ability(P, mathematician, t, Order),
+    night_order(t, Order, mathematician),
+    N = #count { Q : abnormal_ability(Q, t), Q != P }.
 
 
 % --- 5. Gambler (Townsfolk) ---
@@ -422,8 +673,10 @@ has_ability(P, R, t, Order) :-
     can_keep_ability(P, R, t, Order).
 
 % The Drunk is permanently droisoned while they have the Drunk ability
-droisoned(P, t, Order) :-
+externally_droisoned(P, t, Order) :-
     has_ability(P, drunk, t, Order).
+externally_droisoned(P, t, Order) :-
+    role(P, drunk, t, Order).
 
 
 % --- Puzzlemaster (Outsider) ---
@@ -436,7 +689,7 @@ puzzle_drunk(P, Source, t) :-
     has_ability(Source, puzzlemaster, t, _),
     time(t), PrevTime = t - 1.
 
-droisoned(P, t, Order) :-
+externally_droisoned(P, t, Order) :-
     puzzle_drunk(P, Source, t),
     has_ability(Source, puzzlemaster, t, Order),
     not droisoned(Source, t, Order).
@@ -545,7 +798,7 @@ poisoner_poisoned(At, PSource, t, Order) :-
     prev_tick(t, Order, PrevTime, PrevOrder),
     PrevOrder > 0.
 
-droisoned(At, t, Order) :-
+externally_droisoned(At, t, Order) :-
     poisoner_poisoned(At, PSource, t, Order),
     has_ability(PSource, poisoner, t, Order),
     not droisoned(PSource, t, Order).
@@ -605,7 +858,7 @@ pukka_poisoned(At, t, Order) :-
     prev_tick(t, Order, PrevTime, PrevOrder),
     not pukka_worn_off_at(At, t, Order).
 
-droisoned(At, t, Order) :- pukka_poisoned(At, t, Order).
+externally_droisoned(At, t, Order) :- pukka_poisoned(At, t, Order).
 
 demon_kill_at(At, t, Order) :-
     role(PSource, pukka, t, Order),
@@ -677,7 +930,7 @@ lleech_host(P, Host, t, 0) :-
 
 :- lleech_host(_, Host, t, Order), evil(Host).
 
-droisoned(Host, t, Order) :-
+externally_droisoned(Host, t, Order) :-
     lleech_host(P, Host, t, Order),
     has_ability(P, lleech, t, Order),
     not droisoned(P, t, Order).

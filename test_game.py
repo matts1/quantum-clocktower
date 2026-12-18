@@ -226,7 +226,126 @@ class GameTest(unittest.TestCase):
         ])
 
     def test_mathematician(self):
-        pass
+        # Basic droisoning (wrong info vs true info while poisoned) and non-info failure (Fool/Gossip).
+        game = TestGame(
+            players = 8,
+            demon = "lleech",
+            good = ["mathematician", "empath", "clockmaker", "fool", "gossip", "damsel"],
+            minions = ["poisoner"],
+            order = ["lleech", "poisoner", "empath", "mathematician", "clockmaker", "fool", "gossip", "damsel"],
+        )
+        # Night 1: empath (between poisoner & math -> 1), clockmaker (1).
+        # Poisoned empath getting TRUE info (1) -> mathematician learns 0, not 1.
+        game.assert_rejects(night = [
+            game.point("lleech", "damsel"),
+            game.point("poisoner", "empath"),
+            game.recieve_number("empath", 1),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("mathematician", 1),
+        ])
+        game.assert_accepts(night = [
+            game.point("lleech", "damsel"),
+            game.point("poisoner", "empath"),
+            game.recieve_number("empath", 1),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("mathematician", 0),
+        ])
+        # Poisoned empath getting FALSE info (0) -> mathematician learns 1, not 0.
+        game.assert_rejects(night = [
+            game.point("lleech", "damsel"),
+            game.point("poisoner", "empath"),
+            game.recieve_number("empath", 0),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("mathematician", 0),
+        ])
+        game.run(night = [
+            game.point("lleech", "damsel"),
+            game.point("poisoner", "empath"),
+            game.recieve_number("empath", 0),
+            game.recieve_number("clockmaker", 1),
+            game.recieve_number("mathematician", 1),
+        ])
+
+        # Night 2: Poisoned fool dies to lleech (1 abnormal) -> math learns 1; sober math cannot learn 0.
+        game.assert_rejects(night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "fool"),
+            game.recieve_number("empath", 1),
+            game.recieve_number("mathematician", 0),
+        ])
+        game.assert_accepts(night = [
+            game.point("poisoner", "fool"),
+            game.point("lleech", "fool"),
+            game.recieve_number("empath", 1),
+            game.recieve_number("mathematician", 1),
+        ])
+
+        # Night 2: Poisoned gossip makes true statement (fails to kill -> 1 abnormal).
+        game.assert_accepts(
+            day = [game.gossip("gossip", True)],
+            night = [
+                game.point("poisoner", "gossip"),
+                game.point("lleech", "lleech"),
+                game.recieve_number("empath", 1),
+                game.recieve_number("mathematician", 1),
+            ],
+        )
+
+        # Night 2: Sober fool survives execution (normal protection -> 0 abnormal).
+        game.assert_accepts(
+            execution = "fool",
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("lleech", "lleech"),
+                game.recieve_number("empath", 1),
+                game.recieve_number("mathematician", 0),
+            ],
+        )
+
+        # Official Drunk jinx: Drunk Empath receiving false info counts as 1; true info counts as 0.
+        drunk_game = TestGame(
+            players = 6,
+            demon = "lleech",
+            good = ["mathematician", "drunk"],
+            minions = ["mastermind"],
+            order = ["lleech", "mastermind", "drunk", "mathematician", "mayor", "gossip"],
+        )
+        drunk_game.assert_accepts(night = [
+            drunk_game.point("lleech", "mayor"),
+            ":- not drunk_token(empath).",
+            drunk_game.recieve_number("drunk", 0),
+            drunk_game.recieve_number("mathematician", 1),
+        ])
+        drunk_game.assert_rejects(night = [
+            drunk_game.point("lleech", "mayor"),
+            ":- not drunk_token(empath).",
+            drunk_game.recieve_number("drunk", 0),
+            drunk_game.recieve_number("mathematician", 0),
+        ])
+        drunk_game.assert_accepts(night = [
+            drunk_game.point("lleech", "mayor"),
+            ":- not drunk_token(empath).",
+            drunk_game.recieve_number("drunk", 1),
+            drunk_game.recieve_number("mathematician", 0),
+        ])
+
+        # Under Vortox, Empath getting false info counts as 1 abnormal, so the Mathematician
+        # (also affected by Vortox) cannot receive the true count 1.
+        vortox_game = TestGame(
+            players = 7,
+            demon = "vortox",
+            good = ["mathematician", "empath"],
+            minions = ["mastermind"],
+            order = ["vortox", "mastermind", "empath", "mathematician", "mayor", "gossip", "fool"],
+        )
+        vortox_game.assert_rejects(night = [
+            vortox_game.recieve_number("empath", 0),
+            vortox_game.recieve_number("mathematician", 1),
+        ])
+        vortox_game.assert_accepts(night = [
+            vortox_game.recieve_number("empath", 0),
+            vortox_game.recieve_number("mathematician", 0),
+        ])
 
     def test_gambler(self):
         game = TestGame(
