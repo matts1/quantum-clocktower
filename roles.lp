@@ -463,6 +463,17 @@ valid_puzzle_guess(P, PDrunk, PLearns, t, Order) :-
 % The puzzlemaster does not need to be alive to puzzle-guess. See the character reference.
 :- puzzle_guess(P, PDrunk, PLearns, t), day(t, Order), not valid_puzzle_guess(P, PDrunk, PLearns, t, Order).
 
+% The guess is once per game (even if used while droisoned), while the puzzle-drunk remains drunk.
+spent_ability(P, puzzlemaster_guess, t, 0) :-
+    puzzle_guess(P, _, _, t),
+    has_ability(P, puzzlemaster, t, 0),
+    day(t, 0).
+
+:- puzzle_guess(P, _, _, t),
+   spent_ability_in_prev_tick(P, puzzlemaster_guess, t, 0).
+
+:- player(P), day(t, 0), 2 { puzzle_guess(P, _, _, t) }.
+
 % --- Barber (Outsider) ---
 :- change_role(P, R, t, Order), Order != 5.
 :- change_role(P, R, t, 5), not barber_died_tonight(t).

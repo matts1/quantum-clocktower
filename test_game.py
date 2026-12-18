@@ -806,6 +806,35 @@ class GameTest(unittest.TestCase):
             ],
         )
 
+        # Cannot make two guesses on the same day.
+        game.assert_rejects(
+            day = [
+                game.puzzle_guess("puzzlemaster", "mayor", "tea_lady"),
+                game.puzzle_guess("puzzlemaster", "clockmaker", "lleech"),
+            ],
+            night = [
+                game.point("lleech", "lleech"),
+                game.point("poisoner", "tea_lady"),
+            ],
+        )
+
+        # Using the guess while poisoned still spends it, and the puzzle-drunk stays drunk.
+        game.run(
+            day = [game.puzzle_guess("puzzlemaster", "mayor", "lleech")],
+            night = [
+                game.point("lleech", "lleech"),
+                game.point("poisoner", "tea_lady"),
+            ],
+        )
+        game.assert_true(f"droisoned(clockmaker, {game.day()})")
+        game.assert_rejects(
+            day = [game.puzzle_guess("puzzlemaster", "clockmaker", "lleech")],
+            night = [
+                game.point("lleech", "lleech"),
+                game.point("poisoner", "tea_lady"),
+            ],
+        )
+
     def test_barber(self):
         pass
 
