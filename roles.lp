@@ -349,6 +349,7 @@ drunk_fake_role(P, R, t, Order) :-
 drunk_fake_role(P, R, t, Order) :-
     not fresh_drunk_ability(P, _, t, Order),
     drunk_fake_role(P, R, t, Order - 1),
+    tick(t, Order),
     Order > 0.
 
 % The Drunk gains the ability of their fake role for that tick
