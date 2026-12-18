@@ -695,9 +695,9 @@ class GameTest(unittest.TestCase):
         game = TestGame(
             players = 6,
             demon = "vortox",
-            good = ["drunk", "damsel", "cannibal"],
+            good = ["drunk", "cannibal"],
             bluffs = ["mathematician"],
-            order = ["vortox", "m1", "gossip", "damsel", "cannibal", "drunk"],
+            order = ["vortox", "m1", "mayor", "gossip", "cannibal", "drunk"],
         )
         # The drunk token can't be in the bag
         game.assert_false("drunk_token(gossip)")
@@ -870,12 +870,31 @@ class GameTest(unittest.TestCase):
         )
         game_no_baron.assert_true("outsider_count(0)")
 
+        game_5 = TestGame(
+            players = 5,
+            demon = "vortox",
+            minions = ["mastermind"],
+            good = ["mayor", "gossip", "fool"],
+        )
+        game_5.assert_true("outsider_count(0)")
+        game_5.assert_true("minion_count(1)")
+
+        game_6_baron = TestGame(
+            players = 6,
+            demon = "vortox",
+            minions = ["baron"],
+            good = ["damsel", "barber", "puzzlemaster", "mayor"],
+        )
+        game_6_baron.assert_true("outsider_count(3)")
+        game_6_baron.assert_true("minion_count(1)")
+
     def test_mastermind(self):
         # 6 player games so we can ensure no good players wake
         game = TestGame(
             players = 6,
             demon = "vortox",
             minions = ["mastermind"],
+            good = ["damsel", "tea_lady"],
         )
         game.run(night = [])
         # Vortox is dead, can't point at a player.
@@ -947,7 +966,7 @@ class GameTest(unittest.TestCase):
 
     def test_lleech(self):
         # 6 players so we can have all good players not wake.
-        game = TestGame(players = 6, demon = "lleech", minions = ["poisoner"])
+        game = TestGame(players = 6, demon = "lleech", minions = ["poisoner"], good = ["damsel"])
 
         game.run(night = [
             game.point("lleech", "gossip"),

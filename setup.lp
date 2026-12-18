@@ -8,6 +8,10 @@ script_role(R) :- demon_character(R).
 
 in_play(R) :- starting_role(_, R).
 
+base_outsiders(N - 5) :-
+    num_players(N),
+    N >= 5, N <= 6.
+
 base_outsiders(O) :-
     num_players(N),
     N >= 7,
@@ -22,6 +26,10 @@ outsider_count(O) :-
     base_outsiders(Base),
     not in_play(baron),
     O = Base.
+
+minion_count(1) :-
+    num_players(N),
+    N >= 5, N <= 6.
 
 minion_count(M) :-
     num_players(N),
