@@ -63,20 +63,18 @@ spent_ability_in_prev_tick(P, R, t, Order) :-
 
 % General Vortox Constraints at Order
 is_vortox_at(P, t, Order) :-
-    role(V, vortox, t, Order),
+    has_ability(V, vortox, t, Order),
     not droisoned(V, t, Order),
     townsfolk(P, t, Order),
     not monk_protected(P, t, Order).
 
-% Rule out all worlds where players recieve true info in a vortox game at their waking stage
-:- role(V, vortox, t, Order), not droisoned(V, t, Order),
+% Rule out all worlds where Townsfolk recieve true info in a vortox game at their waking stage
+:- is_vortox_at(P, t, Order),
    has_ability(P, R, t, Order), night_order(t, Order, R),
-   not monk_protected(P, t, Order),
    recieves_number(P, t, N), correct_number(P, R, t, Order, N).
 
-:- role(V, vortox, t, Order), not droisoned(V, t, Order),
+:- is_vortox_at(P, t, Order),
    has_ability(P, R, t, Order), night_order(t, Order, R),
-   not monk_protected(P, t, Order),
    recieves_role(P, t, Role), correct_role(P, R, t, Order, Role).
 
 % Rule out all worlds where players recieve false info when not droisoned and not vortoxed

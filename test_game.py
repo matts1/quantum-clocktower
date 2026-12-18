@@ -696,43 +696,57 @@ class GameTest(unittest.TestCase):
             players = 6,
             demon = "vortox",
             good = ["drunk", "damsel", "cannibal"],
-            bluffs = ["mathematician"]
+            bluffs = ["mathematician"],
+            order = ["vortox", "m1", "gossip", "damsel", "cannibal", "drunk"],
         )
         # The drunk token can't be in the bag
-        game.assert_false("drunk_token(fool)")
+        game.assert_false("drunk_token(gossip)")
         # The drunk token can't be a bluff
         game.assert_false("drunk_token(mathematician)")
 
         # The Drunk's correct Empath number is 1 (neighbor vortox is evil).
-        # Under Vortox, a sober Townsfolk Empath could not receive 1 (true info).
-        # But the Drunk Empath can receive 1 because they are not Vortox-restricted:
+        # Under Vortox, a Townsfolk Empath could not receive 1 (true info),
+        # but the Drunk Empath (an Outsider) can because they are not Vortox-restricted.
         game.assert_accepts(night = [
-            game.recieve_number("drunk", 1)
+            ":- not drunk_token(empath).",
+            game.recieve_number("drunk", 1),
         ])
 
-        # They can also receive any other number (e.g. 0) because they are droisoned:
+        # They can also receive any other number (e.g. 0) because they are droisoned.
         game.run(night = [
             game.recieve_number("drunk", 0)
         ])
         game.assert_accepts(execution = "drunk", night = [
-            game.recieve_role("cannibal", "damsel")
+            game.point("vortox", "drunk"),
+            game.recieve_role("cannibal", "damsel"),
         ])
         game.assert_accepts(execution = "drunk", night = [
-            game.recieve_number("cannibal", 0)
+            game.point("vortox", "drunk"),
+            game.recieve_number("cannibal", 0),
         ])
         game.assert_rejects(execution = "drunk", night = [
             # Although the cannibal can have any drunk ability, they may not have *multiple*
+            game.point("vortox", "drunk"),
             game.recieve_number("cannibal", 0),
             game.recieve_role("cannibal", "damsel"),
         ])
         game.run(execution = "drunk", night = [
-            game.recieve_number("cannibal", 1)
+            game.point("vortox", "drunk"),
+            game.recieve_number("cannibal", 1),
         ])
         game.assert_accepts(night = [
+            game.point("vortox", "drunk"),
             game.recieve_number("cannibal", 0),
         ])
+        # Executing already-dead drunk doesn't kill again, so Cannibal retains Drunk and
+        # picks a fresh fake ability (e.g. Pixie -> Townsfolk), not Undertaker -> damsel.
+        game.assert_rejects(execution = "drunk", night = [
+            game.point("vortox", "drunk"),
+            game.recieve_role("cannibal", "damsel"),
+        ])
         game.assert_accepts(execution = "drunk", night = [
-            game.recieve_role("cannibal", "damsel")
+            game.point("vortox", "drunk"),
+            game.recieve_role("cannibal", "empath"),
         ])
 
     def test_puzzlemaster(self):
