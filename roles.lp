@@ -17,9 +17,9 @@ even_if_dead_ability(puzzlemaster).
 % Dynamic actions declared as external (committed at turn t)
 #external recieves_number(P, t, N) : player(P, S), alive(S, t, 1), N = 0..12.
 #external points(P, t, At) : player(P, S), alive(S, t, 1), player(At, S_at).
-#external gossips(P, t) : player(P, S), alive(S, t, 1).
+#external gossips(P, t) : player(P, S).
 #external mad(P, R, t) : player(P, S), script_role(R).
-#external gossip_was_true(t).
+#external gossip_was_true(P, t) : player(P, S).
 #external puzzle_guess(P, PDrunk, PLearns, t) : player(P, S), alive(S, t, 1), player(PDrunk, S_drunk), player(PLearns, S_learns).
 #external recieves_role(P, t, Role) : player(P, S), alive(S, t, 1), script_role(Role).
 #external gambles(P, t, At, Role) : player(P, S), alive(S, t, 1), player(At, S_at), script_role(Role).
@@ -244,16 +244,21 @@ immortal(P2, t, Order2) :-
 
 % --- 9. Gossip (Townsfolk) ---
 can_gossip(P, t) :-
+    day(t, 0),
     has_ability(P, gossip, t, 0).
 
 :- gossips(P, t), not can_gossip(P, t).
 
-1 { try_kill(At, t, Order) : player(At) } 1 :-
+% Custom rule: Gossip always targets an alive player.
+1 { gossip_kill(P, At, t, Order) : player(At), prev_tick(t, Order, PrevTime, PrevOrder), alive(At, PrevTime, PrevOrder) } 1 :-
     has_ability(P, gossip, t, Order),
     night_order(t, Order, gossip),
     gossips(P, t),
-    gossip_was_true(t),
+    gossip_was_true(P, t),
     not droisoned(P, t, Order).
+
+try_kill(At, t, Order) :-
+    gossip_kill(_, At, t, Order).
 
 
 % --- 10. Fool (Townsfolk) ---

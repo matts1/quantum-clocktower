@@ -324,6 +324,14 @@ class QuantumGame:
         self._valid_player(player)
         return f"mad({player.lower()}, {role.lower()}, {self.now()})."
 
+    def gossip(self, player: str, was_true: bool) -> str:
+        self._valid_player(player)
+        p = player.lower()
+        facts = f"gossips({p}, {self.now()})."
+        if was_true:
+            facts += f"\ngossip_was_true({p}, {self.now()})."
+        return facts
+
     def puzzle_guess(self, player: str, guess: str, learns: str) -> str:
         self._valid_player(player)
         return f"puzzle_guess({player.lower()}, {guess.lower()}, {learns.lower()}, {self.now()})."

@@ -420,7 +420,134 @@ class GameTest(unittest.TestCase):
         game.assert_true(game.is_alive("clockmaker"))
 
     def test_gossip(self):
-        pass
+        game = TestGame(
+            players = 8,
+            demon = "lleech",
+            good = ["gossip", "lycanthrope", "clockmaker", "monk", "undertaker", "damsel"],
+            minions = ["poisoner"],
+        )
+        # Cannot gossip on Night 1 (no Day 1).
+        game.assert_rejects(night = [
+            game.point("lleech", "damsel"),
+            game.point("poisoner", "gossip"),
+            game.recieve_number("clockmaker", 1),
+            game.gossip("gossip", True),
+        ])
+        # Poisoner poisons Gossip on Night 1 (so Gossip is poisoned during Day 2).
+        game.run(night = [
+            game.point("lleech", "damsel"),
+            game.point("poisoner", "gossip"),
+            game.recieve_number("clockmaker", 1),
+        ])
+
+        # Non-Gossip cannot gossip.
+        game.assert_rejects(
+            day = [game.gossip("clockmaker", False)],
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "poisoner"),
+                game.point("lleech", "lleech"),
+            ],
+        )
+
+        # False gossip kills no one.
+        game.assert_rejects(
+            day = [game.gossip("gossip", False)],
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "poisoner"),
+                game.point("lleech", "lleech"),
+                f":- not 1 {{ dead(P, {game.now()}) : player(P) }}.",
+            ],
+        )
+
+        # True gossip made while poisoned during Day 2 still kills when sober on Night 2,
+        # and must target an alive player (so cannot pick the already-dead executee).
+        game.assert_rejects(
+            execution = "undertaker",
+            day = [game.gossip("gossip", True)],
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "poisoner"),
+                game.point("lleech", "undertaker"),
+                f":- 2 {{ dead(P, {game.now()}) : player(P) }}.",
+                # Exclude gossip picking the immortal Lleech.
+                f":- gossip_kill(gossip, lleech, {game.now()}, 6).",
+            ],
+        )
+        game.assert_accepts(
+            execution = "undertaker",
+            day = [game.gossip("gossip", True)],
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "poisoner"),
+                game.point("lleech", "undertaker"),
+                game.is_dead("clockmaker"),
+            ],
+        )
+
+        # True gossip does not kill if Gossip is poisoned on Night 2.
+        game.assert_rejects(
+            day = [game.gossip("gossip", True)],
+            night = [
+                game.point("poisoner", "gossip"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "poisoner"),
+                game.point("lleech", "lleech"),
+                f":- not 1 {{ dead(P, {game.now()}) : player(P) }}.",
+            ],
+        )
+
+        # True gossip does not kill if Gossip is killed before Gossip's night order (e.g. by Demon).
+        game.assert_rejects(
+            day = [game.gossip("gossip", True)],
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "poisoner"),
+                game.point("lleech", "gossip"),
+                f":- not 2 {{ dead(P, {game.now()}) : player(P) }}.",
+            ],
+        )
+
+        # True gossip does not kill a second player when Lycanthrope already killed a good player.
+        game.assert_rejects(
+            day = [game.gossip("gossip", True)],
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "clockmaker"),
+                game.point("lleech", "lleech"),
+                f":- not 2 {{ dead(P, {game.now()}) : player(P) }}.",
+            ],
+        )
+
+        # Gossip executed on Day 2 (after speaking) does not kill, and cannot gossip on Day 3.
+        game.run(
+            execution = "gossip",
+            day = [game.gossip("gossip", True)],
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "poisoner"),
+                game.point("lleech", "lleech"),
+                game.recieve_role("undertaker", "gossip"),
+            ],
+        )
+        game.assert_true(f"alive(clockmaker, {game.day()})")
+        game.assert_rejects(
+            day = [game.gossip("gossip", False)],
+            night = [
+                game.point("poisoner", "clockmaker"),
+                game.point("monk", "damsel"),
+                game.point("lycanthrope", "poisoner"),
+                game.point("lleech", "lleech"),
+            ],
+        )
 
     def test_fool(self):
         game = TestGame(
