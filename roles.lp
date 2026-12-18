@@ -584,6 +584,12 @@ can_point(P, At, t) :-
     t > 1,
     player(At, _).
 
+evil_win_condition(t, 0) :-
+    day(t, 0),
+    has_ability(V, vortox, t, 0),
+    not droisoned(V, t, 0),
+    not executed(_, t, 0).
+
 
 
 demon_kill_at(At, t, Order) :-

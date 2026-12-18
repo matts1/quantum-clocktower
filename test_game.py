@@ -36,7 +36,7 @@ class GameTest(unittest.TestCase):
         game.assert_roles("m2", ["poisoner", "da"])
         game.assert_roles("g1", ["clockmaker", "drunk", "empath", "mathematician"])
 
-        game.run(night = [
+        game.run(execution = "g6", night = [
             game.point("m2", "g5"),
             game.point("d", "g6"),
             game.recieve_number("g1", 2),
@@ -245,21 +245,21 @@ class GameTest(unittest.TestCase):
         ])
         
         # Gambler survives if they guess correctly.
-        game.assert_accepts(night = [
+        game.assert_accepts(execution = "fool", night = [
             game.point("poisoner", "mayor"),
             game.gamble("gambler", "mayor", "mayor"),
             game.point("vortox", "fool"),
             game.is_alive("gambler"),
         ])
         # Gambler dies if they guess wrong
-        game.assert_accepts(night = [
+        game.assert_accepts(execution = "fool", night = [
             game.point("poisoner", "mayor"),
             game.gamble("gambler", "mayor", "gossip"),
             game.point("vortox", "fool"),
             game.is_dead("gambler"),
         ])
         # Poisoned gambler doesn't die
-        game.assert_accepts(night = [
+        game.assert_accepts(execution = "fool", night = [
             game.point("poisoner", "gambler"),
             game.gamble("gambler", "mayor", "gossip"),
             game.point("vortox", "fool"),
@@ -331,24 +331,24 @@ class GameTest(unittest.TestCase):
         ])
  
        # The monk-protected player must recieve true info and must live
-        game.assert_rejects([
+        game.assert_rejects(execution = "fool", night = [
             game.point("monk", "empath"),
             game.point("vortox", "empath"),
             game.recieve_number("empath", wrong_empath)
         ])
-        game.run(night = [
+        game.run(execution = "fool", night = [
             game.point("monk", "empath"),
             game.point("vortox", "empath"),
             game.recieve_number("empath", correct_empath)
         ])
         game.assert_true(f"alive(empath, {game.now()})")
         # If the monk is killed, the empath is no longer protected from false info.
-        game.assert_rejects([
+        game.assert_rejects(execution = "mayor", night = [
             game.point("monk", "empath"),
             game.point("vortox", "monk"),
             game.recieve_number("empath", correct_empath)
         ])
-        game.run(night = [
+        game.run(execution = "mayor", night = [
             game.point("monk", "empath"),
             game.point("vortox", "monk"),
             game.recieve_number("empath", wrong_empath)
@@ -367,7 +367,7 @@ class GameTest(unittest.TestCase):
         ])
 
         # Lycanthrope works as expected
-        game.run(night = [
+        game.run(execution = "gossip", night = [
             game.point("poisoner", "mayor"),
             game.point("lycanthrope", "mayor"),
             game.point("vortox", "clockmaker"),
@@ -376,14 +376,14 @@ class GameTest(unittest.TestCase):
         game.assert_true(game.is_alive("clockmaker"))
 
         # Reject picking dead player (mayor)
-        game.assert_rejects(night = [
+        game.assert_rejects(execution = "mayor", night = [
             game.point("poisoner", "clockmaker"),
             game.point("lycanthrope", "mayor"),
             game.point("vortox", "clockmaker"),
         ])
 
         # Picking evil players doesn't protect anyone
-        game.assert_accepts(night = [
+        game.assert_accepts(execution = "mayor", night = [
             game.point("poisoner", "mayor"),
             game.point("lycanthrope", "poisoner"),
             game.point("vortox", "clockmaker"),
@@ -392,7 +392,7 @@ class GameTest(unittest.TestCase):
         ])
 
         # When poisoned, doesn't work.
-        game.assert_accepts(night = [
+        game.assert_accepts(execution = "mayor", night = [
             game.point("poisoner", "lycanthrope"),
             game.point("lycanthrope", "damsel"),
             game.point("vortox", "clockmaker"),
@@ -401,7 +401,7 @@ class GameTest(unittest.TestCase):
         ])
 
         # When you target a player who doesn't die, it doesn't save anyone
-        game.assert_accepts(night = [
+        game.assert_accepts(execution = "mayor", night = [
             game.point("poisoner", "mayor"),
             game.point("lycanthrope", "fool"),
             game.point("vortox", "clockmaker"),
@@ -411,7 +411,7 @@ class GameTest(unittest.TestCase):
         ])
 
         # Picking yourself saves people
-        game.run(night = [
+        game.run(execution = "mayor", night = [
             game.point("poisoner", "mayor"),
             game.point("lycanthrope", "lycanthrope"),
             game.point("vortox", "clockmaker"),
@@ -446,8 +446,8 @@ class GameTest(unittest.TestCase):
             game.point("d", "tea_lady"),
             game.is_alive("fool"),
         ])
-        # Fool must die if they're poisoned.
-        game.assert_accepts(execution = None, night = [
+        # Fool stays alive when not targeted.
+        game.assert_accepts(execution = "tea_lady", night = [
             game.point("poisoner", "tea_lady"),
             game.point("d", "tea_lady"),
             game.is_alive("fool"),
@@ -734,7 +734,7 @@ class GameTest(unittest.TestCase):
             game.point("vortox", "drunk"),
             game.recieve_number("cannibal", 1),
         ])
-        game.assert_accepts(night = [
+        game.assert_accepts(execution = "drunk", night = [
             game.point("vortox", "drunk"),
             game.recieve_number("cannibal", 0),
         ])
@@ -864,7 +864,7 @@ class GameTest(unittest.TestCase):
         game.assert_rejects(execution = "vortox", day = [f"dead(vortox, {game.day()})."])
 
         # DA cannot pick the same player twice in a row on Night 2
-        game.assert_rejects(night = [
+        game.assert_rejects(execution = "vortox", night = [
             game.point("vortox", "tea_lady"),
             game.point("da", "vortox")
         ])
@@ -987,11 +987,29 @@ class GameTest(unittest.TestCase):
             game.point("vortox", "gossip"),
             game.recieve_role("undertaker", "fool")
         ])
+        # Skipping execution under an active Vortox ends the game with an evil victory.
+        game.assert_rejects(execution = None, day = [])
+        game.assert_accepts(execution = None, allow_game_end = True, day = [game.evil_wins()])
+        # Executing a surviving player (Fool) still counts as an execution.
+        game.assert_accepts(execution = "fool", night = [
+            game.point("vortox", "gossip"),
+            game.is_alive("fool"),
+        ])
+
         game.run(execution = "mayor", night = [
             game.point("vortox", "gossip"),
             game.recieve_role("undertaker", "fool")
         ])
         game.assert_true(f"dead(gossip, {game.now()})")
+        # Executing an already-dead player also counts as an execution (and doesn't wake Undertaker).
+        game.assert_accepts(execution = "mayor", night = [
+            game.point("vortox", "mayor"),
+        ])
+
+        # A poisoned Vortox does not win when no one is executed.
+        poisoned_game = TestGame(players = 6, demon = "vortox", minions = ["poisoner"], good = ["damsel"])
+        poisoned_game.run(night = [poisoned_game.point("poisoner", "vortox")])
+        poisoned_game.assert_accepts(execution = None, day = [])
 
     def test_lleech(self):
         # 6 players so we can have all good players not wake.
