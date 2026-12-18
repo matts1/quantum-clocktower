@@ -12,17 +12,22 @@ left_neighbour(S1, S2) :- clockwise_dist(S2, S1, 1).
 % Static evil seat mapping
 evil_seat(S) :- player(P, S), evil(P).
 
-#program step(t).
-
-time(t).
-
 % Find maximum order index in script.lp
 ticks_per_night(M) :- M = #max { Order : first_night_order(Order, _) ; Order : other_night_order(Order, _) }.
 % Day is order 0 of each night
 ticks_per_24_hours(M + 1) :- ticks_per_night(M).
 
-% End of night tonight (Time t)
+% End of night 1
 end_of_night(1, M) :- M = #max { Order : first_night_order(Order, _) }.
+
+#external bluff(R) : script_role(R).
+:- starting_role(P, R), bluff(R).
+
+#program step(t).
+
+time(t).
+
+% End of night tonight (Time t > 1)
 end_of_night(t, M) :- M = #max { Order : other_night_order(Order, _) }, time(t), t > 1.
 
 % Dynamic Night Order Mapping for turn Time (t)
@@ -276,9 +281,6 @@ game_ended(t, Order) :- evil_victory(t, Order).
 
 :- game_ended(t, Order), tick_exists(t, Order), not allow_game_end(t).
 
-
-#external bluff(R) : script_role(R).
-:- starting_role(P, R), bluff(R).
 
 % Interface predicates for timeline query
 dead_during_day(P, t) :- dead(P, t, 0).

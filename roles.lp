@@ -1,3 +1,14 @@
+#program base.
+
+% Decoupling Role and Active Ability
+even_if_dead_ability(puzzlemaster).
+
+% If the drunk exists, it must be a token not in the bag and not a demon bluff.
+1 { drunk_token(R) : townsfolk_character(R) } 1 :-
+    starting_role(_, drunk).
+:- drunk_token(R), starting_role(_, R).
+:- drunk_token(R), bluff(R).
+
 % ==========================================
 % INCREMENTAL STEP PROGRAM (Per Turn t)
 % ==========================================
@@ -12,10 +23,6 @@
 #external puzzle_guess(P, PDrunk, PLearns, t) : player(P, S), alive(S, t, 1), player(PDrunk, S_drunk), player(PLearns, S_learns).
 #external recieves_role(P, t, Role) : player(P, S), alive(S, t, 1), script_role(Role).
 #external gambles(P, t, At, Role) : player(P, S), alive(S, t, 1), player(At, S_at), script_role(Role).
-
-% Decoupling Role and Active Ability
-even_if_dead_ability(puzzlemaster).
-
 
 can_keep_ability(P, R, t, Order) :-
     player(P, _),
@@ -98,10 +105,6 @@ correct_number(P, clockmaker, t, Order, N) :-
     has_ability(P, clockmaker, t, Order),
     clockmaker_number(t, Order, N).
 
-
-#program base.
-
-#program step(t).
 
 % --- 2. Pixie (Townsfolk) ---
 % Pixie is attached to a player and a role. These are independent.
@@ -319,10 +322,6 @@ player_loses(Target, t, 0) :-
     not droisoned(Target, t, 0).
 
 % --- Drunk (Outsider) ---
-
-% If the drunk exists, it must be a token not in the bag and not a demon bluff.
-1 { drunk_token(R) : townsfolk_character(R), not starting_role(_, R), not bluff(R) } 1 :-
-    starting_role(_, drunk).
 
 % Someone with the drunk *token* must think they have that ability.
 drunk_fake_role(P, R, t, Order) :-
