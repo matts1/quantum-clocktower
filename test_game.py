@@ -5,7 +5,7 @@ class GameTest(unittest.TestCase):
         import gc
         gc.collect()
     def test_collapse(self):
-        game = TestGame(players = 9, bluffs = ["tea_lady"], auto_assign = False, update_timelines=True, damsel=False)
+        game = TestGame(players = 12, bluffs = ["tea_lady"], auto_assign = False, update_timelines=True, damsel=False)
         # Damsel is out of play, so the outsider count requires there to be no baron.
         game.assert_false("starting_role(m1, baron)")
         # Since the damsel is not in play, we cannot have a baron, so we must have two outsiders.
@@ -24,7 +24,7 @@ class GameTest(unittest.TestCase):
         game.assert_true("evil_neighbours(2, 1, 2)")
         game.assert_true("evil_neighbours(4, 1, 1)")
         game.assert_true("evil_neighbours(6, 1, 0)")
-        game.assert_true("evil_neighbours(9, 1, 1)")
+        game.assert_true("evil_neighbours(12, 1, 1)")
 
         game.run(night = [
             game.point("m2", "g5"),
@@ -34,7 +34,7 @@ class GameTest(unittest.TestCase):
         game.assert_role("d", "vortox")
         game.assert_role("m1", "mastermind")
         game.assert_roles("m2", ["poisoner", "da"])
-        game.assert_roles("g1", ["clockmaker", "empath", "mathematician"])
+        game.assert_roles("g1", ["clockmaker", "drunk", "empath", "mathematician"])
 
         game.run(night = [
             game.point("m2", "g5"),
