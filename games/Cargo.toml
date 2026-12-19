@@ -1,0 +1,13 @@
+[package]
+name = "games"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+quantum = { path = "../quantum" }
+scripts = { path = "../scripts" }
+
+[lints.rust]
+# The starting template produces these warnings. It's fine.
+unused_mut = "allow"
+unused_variables = "allow"

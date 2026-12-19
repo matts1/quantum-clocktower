@@ -22,7 +22,7 @@
 
 ### 4. Mathematician
 * **Ability**: Each night, you learn how many players’ abilities worked abnormally (since dawn) due to another character's ability.
-* Note: Uses the official Mathematician/Drunk jinx (a Drunk yielding false info or failing to act counts). Normal protections blocking a kill or effect (Monk, Tea Lady, Fool, Devil's Advocate, Lycanthrope, Lleech host) do not count as malfunctions; a player's ability counts when it fails or produces wrong info due to another character's drunkenness/poisoning (or Drunk jinx) or the Vortox. Cannibal self-poisoning from eating an evil player does not count on its own, and the Mathematician does not count itself (or another Mathematician ability).
+* Note: Uses the official Mathematician/Drunk jinx (a Drunk yielding false info or failing to act must count). Protections blocking another character's kill or effect (e.g. Monk, Tea Lady, Fool, Lycanthrope, Lleech host) count as abnormal for the blocked character, and protections failing to work due to drunkenness/poisoning (including failing to prevent an execution) count as abnormal for the protector; healthy protections blocking an execution do not (execution is a game rule, not a character ability). Cannibal self-poisoning from eating an evil player does not count, and the Mathematician does not count itself.
 
 ### 5. Gambler
 * **Ability**: Each night*, choose a player & guess their character: if you guess wrong, you die.
@@ -52,9 +52,8 @@
 * **Ability**: If both your alive neighbours are good, they can't die.
 * Quantum note: If the tea lady is adjacent to a player that *may* be dead, the protection will extend to the player one further along in worlds where they are dead.
 
-### 12. Mayor
-* **Ability**: If only 3 players live & no execution occurs, your team wins. If you die at night, another *alive* player might die instead.
-* Custom rule: Another *alive* player
+### 12. Ravenkeeper
+* **Ability**: If you die at night, you are woken to choose a player: you learn their character.
 
 ### 13. Cannibal
 * **Ability**: You have the ability of the recently killed executee. If they are evil, you are poisoned until a good player dies by execution.
@@ -82,7 +81,7 @@
 
 ### 17. Barber
 * **Ability**: If you died today or tonight, the Demon may choose 2 players (not another Demon) to swap characters.
-* Note: Barber resolves at night order 5 (after execution, Gambler, Lycanthrope, and Demon kills, and before Gossip).
+* Note: Barber resolves after execution, Gambler, Lycanthrope, Demon, and Gossip kills.
 
 ---
 
@@ -111,7 +110,7 @@
 * **Ability**: Each night*, choose a player: they die. Townsfolk abilities yield false info. Each day, if no-one is executed, evil wins.
 
 ### 24. Lleech
-* **Ability**: Each night*, choose a player: they die. You start by choosing an alive player: they are poisoned - you die if & only if they die.
+* **Ability**: Each night*, choose a player: they die. You start by choosing a player: they are poisoned - you die if & only if they are dead.
 
 ---
 
