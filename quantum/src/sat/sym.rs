@@ -29,6 +29,11 @@ impl<T: Copy + Eq> Sym<T> {
         self.choices.is_empty()
     }
 
+    /// True in worlds where this `Sym` holds some value.
+    pub fn is_some(&self) -> Bool {
+        self.matches(|_| true)
+    }
+
     /// Builds a `Sym` from `(value, condition)` pairs, dropping `Bool::FALSE` entries
     /// and combining duplicate values with `|`.
     pub fn from_choices(raw: Vec<(T, Bool)>) -> Self {
@@ -107,6 +112,18 @@ impl<T: Copy + Eq> Sym<T> {
         )
     }
 
+    /// Maps each possible value in this `Sym` to a `Sym<U>` and merges the resulting choices.
+    pub fn flat_map<U: Copy + Eq>(&self, f: impl Fn(T) -> Sym<U>) -> Sym<U> {
+        let mut choices = Vec::new();
+        for (v, b) in &self.choices {
+            let inner = f(*v);
+            for (u, c) in inner.choices {
+                choices.push((u, b & c));
+            }
+        }
+        Sym::from_choices(choices)
+    }
+
     /// Restricts every choice so it is only active in worlds where `cond` holds.
     pub fn only_when(&self, cond: &Bool) -> Self {
         Self::from_choices(
@@ -151,6 +168,12 @@ impl<T: Copy + Eq> Sym<T> {
     /// Prunes values proven impossible while preserving each remaining choice's condition.
     pub fn retain(&mut self, mut keep: impl FnMut(T) -> bool) {
         self.choices.retain(|(v, _)| keep(*v));
+    }
+}
+
+impl<T: Copy + Eq> Default for Sym<T> {
+    fn default() -> Self {
+        Self::empty()
     }
 }
 
